@@ -2,11 +2,18 @@
 from __future__ import annotations
 
 import copy
+from contextlib import redirect_stdout
+import hashlib
+import io
 import json
 from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 import unittest
 
-from tools import requirements_projection
+from tools import requirements_intake, requirements_projection
+from tools import intake
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "requirements"
@@ -102,6 +109,207 @@ class RequirementsProjectionTests(unittest.TestCase):
                 (self.record / "package.md").read_text(encoding="utf-8"),
                 self.profile,
             )
+
+
+class RequirementsIntakeTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "commit", "--allow-empty", "-qm", "base"],
+            cwd=self.root,
+            check=True,
+        )
+        self.record = self.root / "docs" / "intake" / "records" / "RP-2026-001" / "r1"
+        shutil.copytree(FIXTURES / "valid-r1", self.record)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write_json(self, relative, value):
+        (self.record / relative).write_text(
+            json.dumps(value, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    def rebind_outputs(self, package):
+        projection_tests = RequirementsProjectionTests()
+        projection_tests.setUp()
+        profile = projection_tests.profile
+        package_raw = (json.dumps(package, ensure_ascii=False, indent=2) + "\n").encode()
+        markdown_raw = requirements_projection.markdown(package, profile)
+        (self.record / "package.json").write_bytes(package_raw)
+        (self.record / "package.md").write_bytes(markdown_raw)
+        receipt = json.loads((self.record / "receipt.json").read_text(encoding="utf-8"))
+        for row in receipt["output_inventory"]:
+            if row["path"] == "requirements-package.json":
+                raw = package_raw
+            elif row["path"] == "requirements-package.md":
+                raw = markdown_raw
+            else:
+                raw = (self.record / row["path"]).read_bytes()
+            row["sha256"] = hashlib.sha256(raw).hexdigest()
+            row["bytes"] = len(raw)
+        receipt["output_manifest_sha256"] = hashlib.sha256(
+            (json.dumps(receipt["output_inventory"], ensure_ascii=False, indent=2) + "\n").encode()
+        ).hexdigest()
+        self.write_json("receipt.json", receipt)
+
+    def validate(self):
+        return requirements_intake.validate_record(self.root, self.record, "HEAD")
+
+    def assert_category(self, expected):
+        with self.assertRaises(requirements_intake.RequirementsIntakeError) as raised:
+            self.validate()
+        self.assertEqual(raised.exception.category, expected)
+
+    def test_valid_record_has_met_coverage(self):
+        result = self.validate()
+        self.assertEqual(result["result"], "valid")
+        self.assertEqual(result["category"], None)
+        self.assertEqual(result["coverage"][0]["category"], "Met")
+
+    def test_package_change_without_projection_is_rejected(self):
+        package_path = self.record / "package.json"
+        package = json.loads(package_path.read_text(encoding="utf-8"))
+        package["handover_scope"] = "changed-scope"
+        self.write_json("package.json", package)
+        self.assert_category("RP_PROJECTION")
+
+    def test_output_manifest_mismatch_is_rejected(self):
+        receipt = json.loads((self.record / "receipt.json").read_text(encoding="utf-8"))
+        receipt["output_manifest_sha256"] = "0" * 64
+        self.write_json("receipt.json", receipt)
+        self.assert_category("RP_RECEIPT")
+
+    def test_attachment_hash_mismatch_is_rejected(self):
+        (self.record / "attachments" / "service-review.html").write_text(
+            "<section>changed</section>\n", encoding="utf-8"
+        )
+        self.assert_category("RP_INVENTORY")
+
+    def test_missing_primary_is_a_coverage_failure_with_report(self):
+        package_path = self.record / "package.json"
+        package = json.loads(package_path.read_text(encoding="utf-8"))
+        package["work_packages"][0]["coverage"] = []
+        self.write_json("package.json", package)
+        self.rebind_outputs(package)
+        self.assert_category("RP_COVERAGE")
+        with self.assertRaises(requirements_intake.RequirementsIntakeError) as raised:
+            self.validate()
+        self.assertEqual(raised.exception.report["coverage"][0]["category"], "Gap")
+
+    def test_duplicate_json_keys_are_rejected(self):
+        raw = (self.record / "package.json").read_text(encoding="utf-8")
+        (self.record / "package.json").write_text(
+            raw.replace('"revision": 1,', '"revision": 1, "revision": 1,', 1),
+            encoding="utf-8",
+        )
+        self.assert_category("RP_SCHEMA")
+
+    def test_unknown_package_field_is_rejected(self):
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        package["unknown"] = True
+        self.write_json("package.json", package)
+        self.assert_category("RP_SCHEMA")
+
+    def test_valid_r2_supersedes_committed_r1(self):
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "commit", "-qm", "r1"],
+            cwd=self.root,
+            check=True,
+        )
+        self.record = (
+            self.root / "docs" / "intake" / "records" / "RP-2026-001" / "r2"
+        )
+        shutil.copytree(FIXTURES / "valid-r2", self.record)
+        result = self.validate()
+        self.assertEqual(result["revision"], 2)
+        self.assertEqual(result["result"], "valid")
+
+    def test_same_rp_scope_change_is_rejected(self):
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "commit", "-qm", "r1"],
+            cwd=self.root,
+            check=True,
+        )
+        self.record = (
+            self.root / "docs" / "intake" / "records" / "RP-2026-001" / "r2"
+        )
+        shutil.copytree(FIXTURES / "valid-r2", self.record)
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        package["handover_scope"] = "changed-scope"
+        self.write_json("package.json", package)
+        self.rebind_outputs(package)
+        self.assert_category("RP_SUPERSESSION")
+
+    def test_unknown_unqualified_reference_is_rejected(self):
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        package["work_packages"][0]["subsystem"]["id"] = "missing-subsystem"
+        self.write_json("package.json", package)
+        self.rebind_outputs(package)
+        self.assert_category("RP_REFERENCE")
+
+    def test_absent_qualified_revision_is_rejected(self):
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        package["work_packages"][0]["subsystem"]["rp_revision"] = 99
+        self.write_json("package.json", package)
+        self.rebind_outputs(package)
+        self.assert_category("RP_REFERENCE")
+
+    def test_multiple_primary_is_a_coverage_failure(self):
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        package["work_packages"][1]["coverage"] = copy.deepcopy(
+            package["work_packages"][0]["coverage"]
+        )
+        self.write_json("package.json", package)
+        self.rebind_outputs(package)
+        self.assert_category("RP_COVERAGE")
+
+    def test_signoff_is_bound_to_revision_and_inventory(self):
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        inventory = json.dumps(
+            sorted(package["material_inventory"], key=lambda row: row["path"].encode()),
+            ensure_ascii=False,
+            indent=2,
+        ) + "\n"
+        package["business_signoff"] = {
+            "role": "Business Owner",
+            "date": "2026-12-11T12:00:00Z",
+            "disposition": "rejected",
+            "evidence": "synthetic-review",
+            "rp_id": package["rp_id"],
+            "rp_revision": 1,
+            "scope": package["handover_scope"],
+            "material_inventory_sha256": hashlib.sha256(inventory.encode()).hexdigest(),
+        }
+        self.write_json("package.json", package)
+        self.rebind_outputs(package)
+        self.assertEqual(self.validate()["result"], "valid")
+        package["business_signoff"]["rp_revision"] = 99
+        self.write_json("package.json", package)
+        self.rebind_outputs(package)
+        self.assert_category("RP_SIGNOFF")
+
+    def test_requirements_package_cli_returns_json(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            status = intake.main([
+                "requirements-package",
+                str(self.record),
+                "--root",
+                str(self.root),
+                "--base-ref",
+                "HEAD",
+            ])
+        self.assertEqual(status, 0)
+        self.assertEqual(json.loads(output.getvalue())["result"], "valid")
 
 
 if __name__ == "__main__":

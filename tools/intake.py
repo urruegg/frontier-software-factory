@@ -45,13 +45,24 @@ def path_parts(value):
     return tuple(parts)
 
 
+def _is_junction(path):
+    checker = getattr(path, "is_junction", None)
+    if checker is not None:
+        return checker()
+    try:
+        attributes = getattr(os.lstat(path), "st_file_attributes", 0)
+    except OSError:
+        return False
+    return bool(attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+
 def checked_file(root, relative):
     root = Path(root).resolve()
     parts = path_parts(relative)
     path = root
     for part in parts:
         path /= part
-        if path.is_symlink() or path.is_junction():
+        if path.is_symlink() or _is_junction(path):
             raise IntakeError(f"links are not allowed in evidence path: {relative}")
     try:
         resolved = path.resolve(strict=True)
@@ -136,7 +147,7 @@ def load_json(path):
     if str(path).lower().endswith(ARCHIVES):
         raise IntakeError(f"Unsupported archive: {path.name}; supply selected ordinary files, not a package.")
     try:
-        if path.is_symlink() or path.is_junction():
+        if path.is_symlink() or _is_junction(path):
             raise IntakeError(f"manifest must not be a link: {path}")
         if not stat.S_ISREG(path.stat().st_mode):
             raise IntakeError(f"manifest is not a regular file: {path}")
@@ -325,8 +336,31 @@ def main(argv=None):
     digest = commands.add_parser("hash", help="Hash one bounded, ordinary local file; never acquire or execute it")
     digest.add_argument("path", help="File path relative to --root")
     digest.add_argument("--root", type=Path, default=ROOT)
+    requirements_package = commands.add_parser(
+        "requirements-package",
+        help="Validate one Requirements Package revision",
+    )
+    requirements_package.add_argument("record", type=Path)
+    requirements_package.add_argument("--root", type=Path, default=ROOT)
+    requirements_package.add_argument("--base-ref", required=True)
     args = parser.parse_args(argv)
     try:
+        if args.command == "requirements-package":
+            from tools import requirements_intake
+
+            try:
+                result = requirements_intake.validate_record(
+                    args.root, args.record, args.base_ref
+                )
+            except requirements_intake.RequirementsIntakeError as error:
+                output = error.report or {
+                    "error": error.category,
+                    "detail": error.detail,
+                }
+                print(json.dumps(output, ensure_ascii=False, sort_keys=True))
+                return 1
+            print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+            return 0
         if args.command == "hash":
             print(hash_file(args.root, args.path))
             return 0
