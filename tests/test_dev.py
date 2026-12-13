@@ -1,10 +1,12 @@
 import shutil
 import json
+import stat
 import subprocess
 import sys
 import unittest
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from tools import dev
@@ -58,6 +60,16 @@ class DevTests(unittest.TestCase):
     def test_link_cannot_escape_repository(self):
         (self.root / "README.md").write_text("[outside](../outside.md)\n", encoding="utf-8")
         self.assertTrue(any("outside repository" in error for error in dev.check_links(self.root)))
+
+    def test_python_311_fallback_detects_reparse_point(self):
+        result = SimpleNamespace(
+            st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT,
+        )
+        with (
+            mock.patch.object(Path, "is_junction", None),
+            mock.patch.object(dev.os, "lstat", return_value=result),
+        ):
+            self.assertTrue(dev._is_junction(Path("reparse-point")))
 
     def test_agent_model_pin_rejects_missing_or_wrong_model(self):
         agents = self.root / ".github" / "agents"

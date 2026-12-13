@@ -3,6 +3,7 @@
 import argparse
 import os
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -40,7 +41,13 @@ def _path(root, portable):
 
 def _is_junction(path):
     checker = getattr(path, "is_junction", None)
-    return checker() if checker is not None else False
+    if checker is not None:
+        return checker()
+    try:
+        attributes = getattr(os.lstat(path), "st_file_attributes", 0)
+    except OSError:
+        return False
+    return bool(attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
 
 
 def check_structure(root):

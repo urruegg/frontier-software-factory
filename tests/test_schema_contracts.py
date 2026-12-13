@@ -1,9 +1,12 @@
 import hashlib
 import json
 import shutil
+import stat
 import unittest
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 from tools import schema_contracts
 
@@ -108,6 +111,25 @@ class SchemaContractsTests(unittest.TestCase):
         self._rewrite_schema_and_digest(identity, data)
         with self.assertRaisesRegex(schema_contracts.SchemaContractError, "wrong identity"):
             schema_contracts.schema(self.root, identity)
+
+    def test_changed_schema_constant_fails_even_when_id_matches(self):
+        identity = "frontier-requirements-package/1.0"
+        path = self.lock_path.parent / schema_contracts.VENDORED_NAMES[identity]
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["properties"]["schema"]["const"] = "wrong/identity"
+        self._rewrite_schema_and_digest(identity, data)
+        with self.assertRaisesRegex(schema_contracts.SchemaContractError, "wrong identity"):
+            schema_contracts.schema(self.root, identity)
+
+    def test_python_311_fallback_detects_reparse_point(self):
+        result = SimpleNamespace(
+            st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT,
+        )
+        with (
+            mock.patch.object(Path, "is_junction", None),
+            mock.patch.object(schema_contracts.os, "lstat", return_value=result),
+        ):
+            self.assertTrue(schema_contracts._is_junction(Path("reparse-point")))
 
     def test_duplicate_lock_keys_and_oversized_files_fail(self):
         lock = self._lock()

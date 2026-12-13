@@ -47,7 +47,13 @@ def _invalid_constant(value):
 
 def _is_junction(path):
     checker = getattr(path, "is_junction", None)
-    return checker() if checker is not None else False
+    if checker is not None:
+        return checker()
+    try:
+        attributes = getattr(os.lstat(path), "st_file_attributes", 0)
+    except OSError:
+        return False
+    return bool(attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
 
 
 def _regular_bytes(root, relative):
@@ -141,15 +147,16 @@ def _verified_schema(root, identity):
         raise SchemaContractError(f"malformed schema JSON: {relative}") from error
     if not isinstance(data, dict):
         raise SchemaContractError(f"vendored schema has the wrong identity: {identity}")
-    if "$id" in data:
-        if data["$id"] != identity:
-            raise SchemaContractError(f"vendored schema has the wrong identity: {identity}")
-    else:
-        # Schemas without $id use their schema constant as authoritative identity.
-        properties = data.get("properties") if isinstance(data, dict) else None
-        schema_property = properties.get("schema") if isinstance(properties, dict) else None
-        if not isinstance(schema_property, dict) or schema_property.get("const") != identity:
-            raise SchemaContractError(f"vendored schema has the wrong identity: {identity}")
+    properties = data.get("properties")
+    schema_property = properties.get("schema") if isinstance(properties, dict) else None
+    has_id = "$id" in data
+    has_constant = isinstance(schema_property, dict) and "const" in schema_property
+    if has_id and data["$id"] != identity:
+        raise SchemaContractError(f"vendored schema has the wrong identity: {identity}")
+    if has_constant and schema_property["const"] != identity:
+        raise SchemaContractError(f"vendored schema has the wrong identity: {identity}")
+    if not has_id and not has_constant:
+        raise SchemaContractError(f"vendored schema has the wrong identity: {identity}")
     return data
 
 
