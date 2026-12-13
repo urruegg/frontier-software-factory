@@ -598,6 +598,21 @@ class RequirementsImmutabilityTests(RequirementsSafetyTestCase):
         ):
             self.check_immutable()
 
+    def test_untracked_file_beneath_existing_revision_is_rejected(self):
+        (self.record / "unexpected.txt").write_text("extra", encoding="utf-8")
+        with self.assertRaisesRegex(
+            requirements_intake.RequirementsIntakeError, r"RP_IMMUTABLE"
+        ):
+            self.check_immutable()
+
+    def test_moving_existing_revision_path_is_rejected_without_rename_detection(self):
+        moved = self.record.with_name("r1-moved")
+        self.record.rename(moved)
+        with self.assertRaisesRegex(
+            requirements_intake.RequirementsIntakeError, r"RP_IMMUTABLE"
+        ):
+            self.check_immutable()
+
     def test_missing_or_invalid_base_ref_is_explicit(self):
         for base_ref in ("does-not-exist", "", "--help"):
             with self.subTest(base_ref=base_ref):
@@ -625,9 +640,77 @@ class RequirementsAttachmentTests(RequirementsSafetyTestCase):
         self.set_attachment(f"attachments/test{suffix}", raw)
         self.assert_category("RP_ATTACHMENT")
 
-    def test_html_must_be_utf8_passive_content(self):
+    def test_html_rejects_non_utf8_and_nul(self):
         for raw in (
             b"<section>\x80</section>",
+            b"<section>\x00</section>",
+        ):
+            with self.subTest(raw=raw):
+                self.assert_attachment_rejected(raw)
+
+    def test_html_forbidden_tags_match_the_producer_policy(self):
+        forbidden = (
+            "script", "style", "link", "meta", "img", "iframe", "object", "embed",
+            "audio", "video", "source", "track", "form", "input", "button",
+        )
+        for tag in forbidden:
+            with self.subTest(tag=tag):
+                self.assert_attachment_rejected(f"<{tag}></{tag}>".encode())
+
+    def test_html_resource_event_and_style_attributes_match_the_producer_policy(self):
+        attributes = (
+            "action", "background", "cite", "data", "formaction", "href", "poster",
+            "src", "srcset", "style", "xlink:href",
+        )
+        for attribute in attributes:
+            with self.subTest(attribute=attribute):
+                self.assert_attachment_rejected(
+                    f"<section {attribute}='resource'>text</section>".encode()
+                )
+        self.assert_attachment_rejected(b"<section onclick='run()'>text</section>")
+
+    def test_html_rejects_declarations(self):
+        for raw in (
+            b"<!DOCTYPE html><section>text</section>",
+            b"<![CDATA[text]]><section>text</section>",
+        ):
+            with self.subTest(raw=raw):
+                self.assert_attachment_rejected(raw)
+
+    def test_html_rejects_malformed_nesting_and_unclosed_structure(self):
+        for raw in (
+            b"<section><p>text</section></p>",
+            b"<section><p>text</p>",
+            b"</section>",
+        ):
+            with self.subTest(raw=raw):
+                self.assert_attachment_rejected(raw)
+
+    def test_html_rejects_duplicate_or_invalid_ids(self):
+        for raw in (
+            b"<section id='same'></section><p id='same'></p>",
+            b"<section id></section>",
+        ):
+            with self.subTest(raw=raw):
+                self.assert_attachment_rejected(raw)
+
+    def test_html_rejects_depth_and_element_count_bounds(self):
+        too_deep = (b"<section>" * 65) + (b"</section>" * 65)
+        self.assert_attachment_rejected(too_deep)
+        too_many = b"<br>" * 20_001
+        self.assert_attachment_rejected(too_many)
+
+    def test_html_passive_safe_content(self):
+        for raw in (
+            b"<section id='safe'><p>text</p><br></section>",
+            b"<!-- comment --><section>safe</section>\n",
+        ):
+            with self.subTest(raw=raw):
+                self.set_attachment("attachments/test.html", raw)
+                self.assertEqual(self.validate()["result"], "valid")
+
+    def test_html_legacy_active_content_is_rejected(self):
+        for raw in (
             b"<script>alert(1)</script>",
             b"<style>body{display:none}</style>",
             b"<form></form>",
@@ -640,6 +723,14 @@ class RequirementsAttachmentTests(RequirementsSafetyTestCase):
         ):
             with self.subTest(raw=raw):
                 self.assert_attachment_rejected(raw)
+
+    def test_html_is_only_allowed_for_mockup_inventory_role(self):
+        raw = b"<section>safe</section>"
+        self.set_attachment("attachments/test.html", raw)
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        package["material_inventory"][0]["role"] = "other"
+        self.rebind_material_inventory(package)
+        self.assert_category("RP_ATTACHMENT")
 
     def test_html_at_one_mib_is_allowed(self):
         prefix, suffix = b"<section>", b"</section>"

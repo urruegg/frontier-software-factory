@@ -45,11 +45,17 @@ RESERVED_OUTPUT_PATHS = {
 }
 MAX_JSON = 1024 * 1024
 MAX_ATTACHMENT = 16 * 1024 * 1024
-FORBIDDEN_HTML_TAGS = {"script", "style", "form", "link", "iframe"}
+FORBIDDEN_HTML_TAGS = {
+    "script", "style", "link", "meta", "img", "iframe", "object", "embed",
+    "audio", "video", "source", "track", "form", "input", "button",
+}
 URL_HTML_ATTRIBUTES = {
-    "action", "archive", "background", "cite", "data", "formaction", "href",
-    "longdesc", "manifest", "ping", "poster", "src", "srcdoc", "srcset",
-    "xlink:href",
+    "action", "background", "cite", "data", "formaction", "href", "poster",
+    "src", "srcset", "style", "xlink:href",
+}
+VOID_HTML_TAGS = {
+    "area", "base", "br", "col", "hr", "img", "link", "meta", "param",
+    "source", "track", "wbr",
 }
 
 
@@ -145,15 +151,49 @@ def _load_json(root, relative, category):
 
 
 class _PassiveHtmlParser(HTMLParser):
-    def handle_starttag(self, tag, attrs):
-        if tag.casefold() in FORBIDDEN_HTML_TAGS:
-            _fail("RP_ATTACHMENT", f"forbidden HTML tag: {tag}")
-        for name, _ in attrs:
-            folded = name.casefold()
-            if folded in URL_HTML_ATTRIBUTES or folded == "style" or folded.startswith("on"):
-                _fail("RP_ATTACHMENT", f"active HTML attribute: {name}")
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack = []
+        self.ids = set()
+        self.elements = 0
 
-    handle_startendtag = handle_starttag
+    def _element(self, tag, attrs):
+        self.elements += 1
+        if self.elements > 20_000 or tag.casefold() in FORBIDDEN_HTML_TAGS:
+            _fail("RP_ATTACHMENT", f"forbidden or excessive HTML element: {tag}")
+        for name, value in attrs:
+            folded = name.casefold()
+            if (
+                folded in URL_HTML_ATTRIBUTES
+                or folded.startswith("on")
+            ):
+                _fail("RP_ATTACHMENT", f"active HTML attribute: {name}")
+            if folded == "id":
+                if not isinstance(value, str) or not value or value in self.ids:
+                    _fail("RP_ATTACHMENT", "invalid or duplicate HTML id")
+                self.ids.add(value)
+
+    def handle_starttag(self, tag, attrs):
+        self._element(tag, attrs)
+        if tag.casefold() in VOID_HTML_TAGS:
+            return
+        self.stack.append(tag.casefold())
+        if len(self.stack) > 64:
+            _fail("RP_ATTACHMENT", "HTML element nesting exceeds the limit")
+
+    def handle_startendtag(self, tag, attrs):
+        self._element(tag, attrs)
+
+    def handle_endtag(self, tag):
+        if not self.stack or self.stack[-1] != tag.casefold():
+            _fail("RP_ATTACHMENT", f"malformed HTML closing tag: {tag}")
+        self.stack.pop()
+
+    def handle_decl(self, _decl):
+        _fail("RP_ATTACHMENT", "HTML declarations are not passive")
+
+    def unknown_decl(self, _decl):
+        _fail("RP_ATTACHMENT", "HTML declarations are not passive")
 
 
 def _attachment(record, relative, suffix):
@@ -170,7 +210,9 @@ def _attachment(record, relative, suffix):
             except (json.JSONDecodeError, RecursionError, ValueError) as error:
                 _fail("RP_ATTACHMENT", f"attachment is not valid JSON: {relative}: {error}")
         else:
-            parser = _PassiveHtmlParser(convert_charrefs=True)
+            if "\x00" in text:
+                _fail("RP_ATTACHMENT", "attachment contains a NUL")
+            parser = _PassiveHtmlParser()
             try:
                 parser.feed(text)
                 parser.close()
@@ -178,6 +220,8 @@ def _attachment(record, relative, suffix):
                 if isinstance(error, RequirementsIntakeError):
                     raise
                 _fail("RP_ATTACHMENT", f"attachment is not passive HTML: {relative}")
+            if parser.stack:
+                _fail("RP_ATTACHMENT", f"attachment has unclosed HTML elements: {relative}")
     return raw, mode
 
 
@@ -353,6 +397,8 @@ def _receipt(package, package_raw, markdown_raw, record):
         suffix = Path(relative).suffix.lower()
         if suffix in ARCHIVES or suffix not in ATTACHMENT_SUFFIXES:
             _fail("RP_ATTACHMENT", f"unsupported attachment: {relative}")
+        if suffix == ".html" and row["role"] != "mockup":
+            _fail("RP_ATTACHMENT", "HTML attachments must have inventory role mockup")
         generated[relative] = (relative, None, row["role"], row["classification"])
     for row in receipt["output_inventory"]:
         relative = row["path"]
@@ -425,12 +471,13 @@ def check_immutable_records(root: Path, base_ref: str, record: Path) -> None:
     try:
         names = _git(
             root,
-            ["ls-tree", "-r", "--name-only", base_ref, "--", "docs/intake/records"],
+            ["ls-tree", "-rz", "--name-only", resolved, "--", "docs/intake/records"],
             "RP_IMMUTABLE",
-        ).decode("utf-8", "strict").splitlines()
+        ).decode("utf-8", "strict").split("\x00")
+        names = [name for name in names if name]
         changed = _git(
             root,
-            ["diff", "--name-only", resolved, "--", "docs/intake/records"],
+            ["diff", "--name-only", "--no-renames", resolved, "--", "docs/intake/records"],
             "RP_IMMUTABLE",
         ).decode("utf-8", "strict").splitlines()
     except UnicodeDecodeError:
@@ -446,6 +493,60 @@ def check_immutable_records(root: Path, base_ref: str, record: Path) -> None:
         for path in changed
     ):
         _fail("RP_IMMUTABLE", "an existing base-tree RP revision was changed")
+    for revision in sorted(revisions):
+        base_files = {
+            name for name in names
+            if name.startswith(f"{revision}/")
+        }
+        revision_root = root / Path(revision)
+        actual_files = set()
+        actual_directories = {revision}
+        pending = [revision_root] if revision_root.is_dir() else []
+        while pending:
+            directory = pending.pop()
+            try:
+                with os.scandir(directory) as entries:
+                    for entry in entries:
+                        path = Path(entry.path)
+                        relative = path.relative_to(root).as_posix()
+                        info = entry.stat(follow_symlinks=False)
+                        if stat.S_ISLNK(info.st_mode):
+                            _fail("RP_IMMUTABLE", "an existing base-tree RP revision contains a link")
+                        if stat.S_ISDIR(info.st_mode):
+                            actual_directories.add(relative)
+                            pending.append(path)
+                        elif stat.S_ISREG(info.st_mode):
+                            actual_files.add(relative)
+                        else:
+                            _fail(
+                                "RP_IMMUTABLE",
+                                "an existing base-tree RP revision has a non-regular entry",
+                            )
+            except OSError:
+                _fail("RP_IMMUTABLE", "cannot enumerate an existing base-tree RP revision")
+        expected_directories = {revision}
+        for name in base_files:
+            parts = name.split("/")[:-1]
+            expected_directories.update(
+                ancestor
+                for index in range(1, len(parts) + 1)
+                if (ancestor := "/".join(parts[:index])).startswith(f"{revision}/")
+            )
+        if actual_files != base_files or actual_directories != expected_directories:
+            _fail(
+                "RP_IMMUTABLE",
+                "an existing base-tree RP revision has extra or missing entries",
+            )
+        for name in base_files:
+            expected = _git(
+                root, ["show", f"{resolved}:{name}"], "RP_IMMUTABLE"
+            )
+            try:
+                actual = (root / Path(name)).read_bytes()
+            except OSError:
+                _fail("RP_IMMUTABLE", "cannot read an existing base-tree RP revision")
+            if actual != expected:
+                _fail("RP_IMMUTABLE", "an existing base-tree RP revision was changed")
     try:
         record.resolve().relative_to(root)
     except (OSError, ValueError):
