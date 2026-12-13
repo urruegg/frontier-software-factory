@@ -157,6 +157,19 @@ class RequirementsIntakeTests(unittest.TestCase):
         ).hexdigest()
         self.write_json("receipt.json", receipt)
 
+    def rebind_material_inventory(self, package):
+        receipt = json.loads((self.record / "receipt.json").read_text(encoding="utf-8"))
+        receipt["material_inventory"] = sorted(
+            package["material_inventory"], key=lambda row: row["path"].encode()
+        )
+        receipt["output_inventory"] = [
+            row for row in receipt["output_inventory"]
+            if not row["path"].startswith("attachments/")
+        ] + receipt["material_inventory"]
+        receipt["output_inventory"].sort(key=lambda row: row["path"].encode())
+        self.write_json("receipt.json", receipt)
+        self.rebind_outputs(package)
+
     def validate(self):
         return requirements_intake.validate_record(self.root, self.record, "HEAD")
 
@@ -189,6 +202,41 @@ class RequirementsIntakeTests(unittest.TestCase):
             "<section>changed</section>\n", encoding="utf-8"
         )
         self.assert_category("RP_INVENTORY")
+
+    def test_material_path_must_start_with_attachments(self):
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        old = package["material_inventory"][0]["path"]
+        new = "service-review.html"
+        package["material_inventory"][0]["path"] = new
+        (self.record / new).write_bytes((self.record / old).read_bytes())
+        self.write_json("package.json", package)
+        self.rebind_material_inventory(package)
+        self.assert_category("RP_ATTACHMENT")
+
+    def test_material_path_cannot_replace_generated_output(self):
+        for reserved in ("requirements-package.json", "requirements-package.md"):
+            with self.subTest(reserved=reserved):
+                shutil.rmtree(self.record)
+                shutil.copytree(FIXTURES / "valid-r1", self.record)
+                package = json.loads(
+                    (self.record / "package.json").read_text(encoding="utf-8")
+                )
+                package["material_inventory"][0]["path"] = reserved
+                self.write_json("package.json", package)
+                (self.record / reserved).write_bytes(
+                    (self.record / "attachments" / "service-review.html").read_bytes()
+                )
+                self.rebind_material_inventory(package)
+                self.assert_category("RP_ATTACHMENT")
+
+    def test_duplicate_material_paths_are_rejected(self):
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        package["material_inventory"].append(
+            copy.deepcopy(package["material_inventory"][0])
+        )
+        self.write_json("package.json", package)
+        self.rebind_material_inventory(package)
+        self.assert_category("RP_ATTACHMENT")
 
     def test_missing_primary_is_a_coverage_failure_with_report(self):
         package_path = self.record / "package.json"
@@ -259,6 +307,75 @@ class RequirementsIntakeTests(unittest.TestCase):
     def test_absent_qualified_revision_is_rejected(self):
         package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
         package["work_packages"][0]["subsystem"]["rp_revision"] = 99
+        self.write_json("package.json", package)
+        self.rebind_outputs(package)
+        self.assert_category("RP_REFERENCE")
+
+    def test_qualified_reference_requires_exactly_one_matching_entity(self):
+        mutations = (
+            ("feature", lambda package: package["features"].append(
+                copy.deepcopy(package["features"][0])
+            )),
+            ("acceptance", lambda package: package["acceptance"].append(
+                copy.deepcopy(package["acceptance"][0])
+            )),
+            ("subsystem", lambda package: package["subsystems"].append(
+                copy.deepcopy(package["subsystems"][0])
+            )),
+            ("work-package", lambda package: (
+                package["work_packages"].append(
+                    copy.deepcopy(package["work_packages"][0])
+                ),
+                package["work_packages"][1].update({
+                    "dependencies": [{
+                        "id": package["work_packages"][0]["id"],
+                        "source": package["work_packages"][0]["source"],
+                        "source_version":
+                            package["work_packages"][0]["source_version"],
+                        "rp_id": package["rp_id"],
+                        "rp_revision": package["revision"],
+                    }]
+                }),
+            )),
+        )
+        for kind, mutate in mutations:
+            with self.subTest(kind=kind):
+                shutil.rmtree(self.record)
+                shutil.copytree(FIXTURES / "valid-r1", self.record)
+                package = json.loads(
+                    (self.record / "package.json").read_text(encoding="utf-8")
+                )
+                mutate(package)
+                self.write_json("package.json", package)
+                self.rebind_outputs(package)
+                self.assert_category("RP_REFERENCE")
+
+    def test_unqualified_reference_ambiguous_within_revision_is_rejected(self):
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        package["subsystems"].append(copy.deepcopy(package["subsystems"][0]))
+        package["work_packages"][0]["subsystem"].pop("rp_id")
+        package["work_packages"][0]["subsystem"].pop("rp_revision")
+        package["work_packages"][1]["subsystem"].pop("rp_id")
+        package["work_packages"][1]["subsystem"].pop("rp_revision")
+        self.write_json("package.json", package)
+        self.rebind_outputs(package)
+        self.assert_category("RP_REFERENCE")
+
+    def test_unqualified_reference_ambiguous_across_revisions_is_rejected(self):
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "commit", "-qm", "r1"],
+            cwd=self.root,
+            check=True,
+        )
+        self.record = (
+            self.root / "docs" / "intake" / "records" / "RP-2026-001" / "r2"
+        )
+        shutil.copytree(FIXTURES / "valid-r2", self.record)
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        package["work_packages"][0]["subsystem"].pop("rp_id")
+        package["work_packages"][0]["subsystem"].pop("rp_revision")
         self.write_json("package.json", package)
         self.rebind_outputs(package)
         self.assert_category("RP_REFERENCE")

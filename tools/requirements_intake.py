@@ -37,6 +37,10 @@ ARCHIVES = (".zip", ".tar", ".tgz", ".gz", ".7z", ".rar", ".bz2", ".xz", ".whl",
 ATTACHMENT_SUFFIXES = {
     ".md", ".txt", ".json", ".pdf", ".docx", ".xlsx", ".pptx", ".csv", ".html",
 }
+RESERVED_OUTPUT_PATHS = {
+    "requirements-package.json",
+    "requirements-package.md",
+}
 MAX_JSON = 1024 * 1024
 
 
@@ -283,8 +287,16 @@ def _receipt(package, package_raw, markdown_raw, record):
     }
     actual_rows = []
     seen = set()
+    material_paths = set()
     for row in package["material_inventory"]:
         relative = row["path"]
+        if (
+            not relative.startswith("attachments/")
+            or relative in RESERVED_OUTPUT_PATHS
+            or relative in material_paths
+        ):
+            _fail("RP_ATTACHMENT", f"invalid or duplicate material path: {relative}")
+        material_paths.add(relative)
         _safe_parts(relative)
         suffix = Path(relative).suffix.lower()
         if suffix in ARCHIVES or suffix not in ATTACHMENT_SUFFIXES:
@@ -413,8 +425,11 @@ def _resolve(reference, kind, identity, packages, indexes):
     if qualified:
         target = (reference["rp_id"], reference["rp_revision"])
         matches = [item for item in matches if item[0] == target]
-        if not matches or target not in packages:
-            _fail("RP_REFERENCE", f"qualified {kind} reference is absent")
+        if len(matches) != 1 or target not in packages:
+            _fail(
+                "RP_REFERENCE",
+                f"qualified {kind} reference is absent or ambiguous",
+            )
     elif len(matches) != 1:
         _fail("RP_REFERENCE", f"unqualified {kind} reference is unknown or ambiguous")
     return matches[0][0], matches[0][1]
