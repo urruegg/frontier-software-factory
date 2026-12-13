@@ -7,6 +7,7 @@ import os
 import re
 import stat
 import subprocess
+import unicodedata
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
@@ -94,6 +95,11 @@ def _safe_parts(value):
     ):
         _fail("RP_ATTACHMENT", f"unsafe path: {value!r}")
     return parts
+
+
+def _portable_path_key(value):
+    """Return a comparison key for common case-insensitive, Unicode filesystems."""
+    return unicodedata.normalize("NFC", value).casefold()
 
 
 def _read_regular(root, relative, limit=MAX_JSON, category="RP_SCHEMA"):
@@ -290,13 +296,14 @@ def _receipt(package, package_raw, markdown_raw, record):
     material_paths = set()
     for row in package["material_inventory"]:
         relative = row["path"]
+        portable_path = _portable_path_key(relative)
         if (
             not relative.startswith("attachments/")
             or relative in RESERVED_OUTPUT_PATHS
-            or relative in material_paths
+            or portable_path in material_paths
         ):
             _fail("RP_ATTACHMENT", f"invalid or duplicate material path: {relative}")
-        material_paths.add(relative)
+        material_paths.add(portable_path)
         _safe_parts(relative)
         suffix = Path(relative).suffix.lower()
         if suffix in ARCHIVES or suffix not in ATTACHMENT_SUFFIXES:

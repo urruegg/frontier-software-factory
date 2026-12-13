@@ -238,6 +238,45 @@ class RequirementsIntakeTests(unittest.TestCase):
         self.rebind_material_inventory(package)
         self.assert_category("RP_ATTACHMENT")
 
+    def test_case_only_material_path_collision_is_rejected(self):
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        authored = copy.deepcopy(package["material_inventory"][0])
+        original = (self.record / authored["path"]).read_bytes()
+        collision_path = "attachments/Service-Review.html"
+        colliding = copy.deepcopy(authored)
+        colliding["path"] = collision_path
+        package["material_inventory"].append(colliding)
+        (self.record / collision_path).write_bytes(original)
+        self.rebind_material_inventory(package)
+
+        self.assert_category("RP_ATTACHMENT")
+        self.assertEqual(
+            json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+            ["material_inventory"][1]["path"],
+            collision_path,
+        )
+
+    def test_unicode_normalisation_material_path_collision_is_rejected(self):
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        original = package["material_inventory"][0]
+        original_path = "attachments/caf\u00e9.html"
+        original["path"] = original_path
+        raw = (self.record / "attachments" / "service-review.html").read_bytes()
+        (self.record / original_path).write_bytes(raw)
+        collision_path = "attachments/cafe\u0301.html"
+        colliding = copy.deepcopy(original)
+        colliding["path"] = collision_path
+        package["material_inventory"].append(colliding)
+        (self.record / collision_path).write_bytes(raw)
+        self.rebind_material_inventory(package)
+
+        self.assert_category("RP_ATTACHMENT")
+        self.assertEqual(
+            json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+            ["material_inventory"][1]["path"],
+            collision_path,
+        )
+
     def test_missing_primary_is_a_coverage_failure_with_report(self):
         package_path = self.record / "package.json"
         package = json.loads(package_path.read_text(encoding="utf-8"))
