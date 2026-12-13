@@ -123,6 +123,7 @@ class DevTests(unittest.TestCase):
             mock.patch.object(dev, "check_links", return_value=[]),
             mock.patch.object(dev, "check_agent_models", return_value=[]),
             mock.patch.object(dev, "check_intakes", return_value=[]),
+            mock.patch.object(dev, "check_schema_lock", return_value=[]),
             mock.patch.object(dev, "run_module", return_value=[]) as run,
         ):
             self.assertEqual(dev.check(self.root), [])
@@ -147,6 +148,18 @@ class DevTests(unittest.TestCase):
         data["intake_id"] = "wrong-directory"
         (record / "intake.json").write_text(json.dumps(data), encoding="utf-8")
         self.assertTrue(any("record directory" in error for error in dev.check_intakes(self.root)))
+
+    def test_required_schema_contracts_and_lock_are_checked(self):
+        for relative in (
+            "docs/intake/schemas/requirements-package.schema.json",
+            "docs/intake/schemas/naming-profile.schema.json",
+            "docs/intake/schemas/capability-baseline.schema.json",
+            "docs/intake/schemas/schemas.lock.json",
+        ):
+            self.assertIn(relative, dev.REQUIRED_FILES)
+        with mock.patch("tools.schema_contracts.check_lock", return_value=["schema failure"]) as check:
+            self.assertEqual(dev.check_schema_lock(self.root), ["schema failure"])
+        check.assert_called_once_with(self.root)
 
     def test_unknown_command_fails(self):
         with self.assertRaises(SystemExit) as failure:

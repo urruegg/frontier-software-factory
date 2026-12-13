@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "frontier-capability-baseline/1.0",
+  "title": "Frontier Capability Baseline",
+  "description": "Reported engineering evidence bound to exact Requirements Package scope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "baseline_id",
+    "supersedes",
+    "records"
+  ],
+  "properties": {
+    "schema": {
+      "const": "frontier-capability-baseline/1.0"
+    },
+    "baseline_id": {
+      "$ref": "#/$defs/identity"
+    },
+    "supersedes": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/identity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "rp_id",
+          "rp_revision",
+          "subsystem_id",
+          "subsystem_source",
+          "subsystem_source_version",
+          "wp_id",
+          "wp_source",
+          "wp_source_version",
+          "environment",
+          "phase",
+          "status",
+          "evidence",
+          "source",
+          "source_version",
+          "as_of"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/identity"
+          },
+          "rp_id": {
+            "$ref": "#/$defs/identity"
+          },
+          "rp_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "subsystem_id": {
+            "$ref": "#/$defs/identity"
+          },
+          "subsystem_source": {
+            "$ref": "#/$defs/text"
+          },
+          "subsystem_source_version": {
+            "$ref": "#/$defs/text"
+          },
+          "wp_id": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/identity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wp_source": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wp_source_version": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "environment": {
+            "enum": [
+              "DEV",
+              "SIT",
+              "TEST",
+              "PROD"
+            ]
+          },
+          "phase": {
+            "enum": [
+              "triage",
+              "specification",
+              "gate-spec",
+              "planning",
+              "test-design",
+              "implementation",
+              "review",
+              "integration",
+              "sit",
+              "acceptance",
+              "gate-go-live",
+              "release",
+              "operate-learn"
+            ]
+          },
+          "status": {
+            "enum": [
+              "not-started",
+              "in-progress",
+              "blocked",
+              "completed",
+              "not-applicable"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "type",
+                "value",
+                "source",
+                "observed_at"
+              ],
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/identity"
+                },
+                "type": {
+                  "enum": [
+                    "source-file",
+                    "check-result",
+                    "release-record",
+                    "environment-observation",
+                    "human-decision"
+                  ]
+                },
+                "value": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "source": {
+                  "$ref": "#/$defs/text"
+                },
+                "observed_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "source": {
+            "$ref": "#/$defs/text"
+          },
+          "source_version": {
+            "$ref": "#/$defs/text"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "wp_id": {
+                  "type": "null"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "wp_source": {
+                  "type": "null"
+                },
+                "wp_source_version": {
+                  "type": "null"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "wp_source": {
+                  "$ref": "#/$defs/text"
+                },
+                "wp_source_version": {
+                  "$ref": "#/$defs/text"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "identity": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "text": {
+      "type": "string",
+      "pattern": "^(?=[\\s\\S]*\\S)[\\s\\S]*$"
+    }
+  }
+}

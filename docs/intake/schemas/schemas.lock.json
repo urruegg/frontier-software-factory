@@ -1,0 +1,20 @@
+{
+  "schemas": [
+    {
+      "schema": "frontier-capability-baseline/1.0",
+      "sha256": "fff3f859dc70b6ef90a6cf266f11417af20e225cfc6a1de9f8f92cdd4c819772",
+      "source_path": "plugin/skills/frontier-software-factory/references/capability-baseline.schema.json"
+    },
+    {
+      "schema": "frontier-naming-profile/1.0",
+      "sha256": "450433e561ea86bcaa92174c3b3402b44eb91a2b329fe40b20cb22f0125e5888",
+      "source_path": "plugin/skills/frontier-agent-identity/kit/config/naming-profile.schema.json"
+    },
+    {
+      "schema": "frontier-requirements-package/1.0",
+      "sha256": "376128c3b9d5c770489be1af901612d8ffe564c1be8e0d2753aabae0187d416d",
+      "source_path": "plugin/skills/frontier-software-factory/references/requirements-package.schema.json"
+    }
+  ],
+  "source_tag": "v2.0.0"
+}

@@ -16,6 +16,10 @@ REQUIRED_FILES = (
     "requirements-dev.txt", "package.json", "package-lock.json", ".vscode/mcp.json",
     "docs/README.md", "docs/intake/README.md", "docs/intake/intake.schema.json",
     "docs/intake/intake.template.json", "docs/engineering/onboarding.md",
+    "docs/intake/schemas/requirements-package.schema.json",
+    "docs/intake/schemas/naming-profile.schema.json",
+    "docs/intake/schemas/capability-baseline.schema.json",
+    "docs/intake/schemas/schemas.lock.json",
     "docs/engineering/maintainer-setup.md", "docs/engineering/verification.md",
     "docs/engineering/superpowers.md", "docs/engineering/workiq.md",
     "docs/templates/README.md", "infra/README.md", "solutions/README.md",
@@ -196,6 +200,12 @@ def check_intakes(root):
     return errors
 
 
+def check_schema_lock(root):
+    from tools.schema_contracts import check_lock
+
+    return check_lock(root)
+
+
 def run_module(root, module, *arguments):
     command = [sys.executable, "-m", module, *arguments]
     try:
@@ -217,6 +227,7 @@ def check(root=ROOT):
         + check_links(root)
         + check_agent_models(root)
         + check_intakes(root)
+        + check_schema_lock(root)
     )
     errors.extend(run_module(root, "tools.superpowers", "verify"))
     errors.extend(run_module(root, "tools.workiq", "check-config"))
