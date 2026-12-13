@@ -147,16 +147,11 @@ def check_agent_models(root):
         if not lines or lines[0] != "---":
             errors.append(f"{relative}: missing opening frontmatter delimiter")
             continue
-        delimiters = [
-            index for index, line in enumerate(lines) if line == "---"
-        ]
-        if len(delimiters) == 1:
+        try:
+            closing = lines.index("---", 1)
+        except ValueError:
             errors.append(f"{relative}: missing closing frontmatter delimiter")
             continue
-        if len(delimiters) > 2:
-            errors.append(f"{relative}: duplicate frontmatter delimiter")
-            continue
-        closing = delimiters[1]
         models = [
             line
             for line in lines[1:closing]

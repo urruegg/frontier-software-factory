@@ -74,7 +74,6 @@ class DevTests(unittest.TestCase):
             ('---\nname: Example\n---\nmodel: "mai-code-2"\n', "model"),
             ('name: Example\nmodel: "mai-code-2"\n---\n', "opening"),
             ('---\nname: Example\nmodel: "mai-code-2"\n', "closing"),
-            ('---\nname: Example\n---\n---\nmodel: "mai-code-2"\n', "duplicate"),
         ):
             profile.write_text(content, encoding="utf-8")
             errors = dev.check_agent_models(self.root)
@@ -89,6 +88,18 @@ class DevTests(unittest.TestCase):
         profile.write_text(
             '---\nname: Example\nmodel: "mai-code-2"\n---\n', encoding="utf-8"
         )
+        self.assertEqual(dev.check_agent_models(self.root), [])
+
+    def test_agent_model_pin_allows_body_horizontal_rule(self):
+        agents = self.root / ".github" / "agents"
+        agents.mkdir(parents=True)
+        profile = agents / "example.agent.md"
+        profile.write_text(
+            '---\nname: Example\nmodel: "mai-code-2"\n---\n'
+            "\nIntroductory text.\n\n---\n\nMore text.\n",
+            encoding="utf-8",
+        )
+
         self.assertEqual(dev.check_agent_models(self.root), [])
 
     def test_subprocess_uses_current_python_and_propagates_failure(self):
