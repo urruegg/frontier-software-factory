@@ -71,6 +71,60 @@ links and offline gates represented by the full 166-test run. The four skips
 are qualified by the test output and do not establish live discovery or
 privileged symlink behaviour.
 
+## Task 8 whole-branch verification
+
+Task 8 reran the complete gate from the repository root on 2026-12-13 using
+Python 3.11.9. To avoid the host-level `tools` package collision and the
+default Python 3.14 selection, the reproducible PowerShell invocation was:
+
+```powershell
+Set-Location '<factory worktree root>'
+$env:PATH='C:\Python311;' + $env:PATH
+Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue
+Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue
+Remove-Item Env:PYTHONNOUSERSITE -ErrorAction SilentlyContinue
+python -m tools.dev check
+```
+
+Exact gate summary:
+
+```text
+Superpowers verified: 15 skills, 81 files (offline)
+Work IQ: offline configuration valid; live access remains unverified
+Work IQ: locked package restore requires approved public Microsoft mirror network access; canonical npmjs integrity comparison remains blocked
+Ran 166 tests in 69.823s
+OK (skipped=4)
+Offline foundation check passed. Live access, skill discovery and human approvals are not verified.
+```
+
+The four qualified skips are all host-privilege symlink checks:
+
+- `tests.test_intake.IntakeTests.test_symlink_is_not_followed`:
+  symlink creation unavailable on this host;
+- `tests.test_requirements_intake.RequirementsAttachmentTests.test_symlinks_are_rejected_as_attachments`:
+  symlinks are unavailable;
+- `tests.test_schema_contracts.SchemaContractsTests.test_missing_and_linked_schema_files_fail`:
+  symlinks unavailable;
+- `tests.test_superpowers.SuperpowersTests.test_linked_file_is_not_followed`:
+  host does not permit symlinks.
+
+Task 8 also reran the M1 receiver fixtures independently with the same
+environment isolation:
+
+```text
+python -m unittest tests.test_requirements_intake -v
+Ran 61 tests in 53.854s
+OK (skipped=1)
+```
+
+The suite passed RP projection, valid r1/r2, receipt and inventory binding,
+reference and case-collision, coverage, sign-off, immutable-revision, bounded
+attachment/HTML and capability-baseline cases. Its one skip is the qualified
+attachment-symlink test listed above; the validation of that rejection remains
+unexecuted on this Windows host. Git also emitted non-failing CRLF-conversion
+warnings while temporary immutability repositories read the committed LF
+fixtures.
+
 ## Verification boundary
 
 Offline tests do not prove:
@@ -81,12 +135,17 @@ Offline tests do not prove:
 - repository ruleset, owner, description or label state;
 - merge, approval or human sign-off;
 - PR #1 closure;
+- repository description or other metadata changes;
+- application of protected labels;
 - creation or movement of a tag, or publication of a release.
 
 ## Unexecuted human actions
 
-None of the following was performed by Task 7: close PR #1; change repository
-description or settings; create/move `v0.2.0`; publish a release; merge; approve;
-or apply protected labels. [RELEASING.md](../../RELEASING.md) contains the
-maintainer checklist and drafts, with separate verification required after
-each actual action.
+None of the following was performed: close PR #1; change the repository
+description, settings or other metadata; apply protected labels; create or move
+`v0.2.0`; publish a release; merge; approve; or record human sign-off. The
+maintainer must also obtain an independent Factory Reviewer assessment: the
+Task 8 caller prohibited subagent dispatch, so no independent reviewer was run
+and this evidence is not review or human approval. [RELEASING.md](../../RELEASING.md)
+contains the maintainer checklist and drafts, with separate verification
+required after each actual action.
