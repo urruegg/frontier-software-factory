@@ -4,7 +4,7 @@
 |---|---|
 | Version | 0.1 |
 | Date | 2026-12-13 |
-| Status | Design approved 2026-12-13; implementation plan approval pending |
+| Status | Design and implementation plan approved 2026-12-13; implementation in progress |
 | Issue | [Factory #2](https://github.com/urruegg/frontier-software-factory/issues/2) |
 | Design | [M1 compatible receiver design](../specs/2026-12-13-m1-compatible-receiver-design.md) |
 | Plan | [M1 compatible receiver plan](../plans/2026-12-13-m1-compatible-receiver-plan.md) |
@@ -50,6 +50,6 @@ The full M1-M3 control-plane programme remains future work.
 
 ## Approval gate
 
-The maintainer approved the design on 13 December 2026. Issue creation and that
-approval do not establish plan approval or readiness. A person must approve the
-linked test-first plan before code changes begin.
+The maintainer approved the design and test-first implementation plan on
+13 December 2026. Issue creation does not establish readiness labels or
+human-only release actions.

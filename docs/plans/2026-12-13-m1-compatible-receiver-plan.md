@@ -14,7 +14,7 @@
 |---|---|
 | Version | 0.1 |
 | Date | 2026-12-13 |
-| Status | Draft; explicit human plan approval pending |
+| Status | Approved by the maintainer on 2026-12-13 |
 | Issue | [Factory #2](https://github.com/urruegg/frontier-software-factory/issues/2) |
 | Owner | `@urruegg` |
 | Scope | M1 model pin, vendored contracts, RP intake, compatibility fixtures and preparation documents |

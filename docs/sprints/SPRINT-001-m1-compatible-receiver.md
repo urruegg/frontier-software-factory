@@ -4,7 +4,7 @@
 |---|---|
 | Version | 0.1 |
 | Date | 2026-12-13 |
-| Status | Design approved 2026-12-13; implementation plan approval pending |
+| Status | Design and implementation plan approved 2026-12-13; implementation in progress |
 | Issue | [Factory #2](https://github.com/urruegg/frontier-software-factory/issues/2) |
 | Idea | [M1 receiver intake](../ideas/2026-12-13-m1-compatible-receiver.md) |
 | Design | [M1 receiver design](../specs/2026-12-13-m1-compatible-receiver-design.md) |

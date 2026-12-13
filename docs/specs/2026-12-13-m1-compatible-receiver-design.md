@@ -4,7 +4,7 @@
 |---|---|
 | Version | 0.1 |
 | Date | 2026-12-13 |
-| Status | Approved by the maintainer on 2026-12-13; plan approval pending |
+| Status | Design and implementation plan approved by the maintainer on 2026-12-13 |
 | Issue | [Factory #2](https://github.com/urruegg/frontier-software-factory/issues/2) |
 | Idea | [M1 receiver intake](../ideas/2026-12-13-m1-compatible-receiver.md) |
 | Plan | [M1 receiver implementation plan](../plans/2026-12-13-m1-compatible-receiver-plan.md) |
@@ -313,7 +313,7 @@ paste the exact gate summaries and separately list unexecuted human actions.
 
 ## Approval request
 
-The maintainer approved this design on 13 December 2026. That selection covers
-the M1 compatible-receiver scope and the MAI Code 2 custom-agent/instruction
-pin. It does not approve the implementation plan, implementation, a release or
-any human-only action.
+The maintainer approved this design and the linked test-first plan on
+13 December 2026. The selection covers the M1 compatible-receiver scope and the
+MAI Code 2 custom-agent/instruction pin. It does not approve a release or any
+human-only action.
