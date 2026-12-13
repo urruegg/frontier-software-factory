@@ -91,3 +91,33 @@ for a pull request.
 
 An accepted intake establishes the engineering baseline. It does not authorize
 resource provisioning, deployment or business-agent writes.
+
+## 6. Receive an M1 Requirements Package
+
+For the published Frontier Envisioning 2.0.0 RP contract, use the dedicated
+receiver rather than the legacy 1.x intake route. Ask the producer for selected
+ordinary files, never a ZIP/TAR/7z package. Place the unchanged revision under
+`docs/intake/records/RP-YYYY-nnn/rN/` with `package.json`, `package.md`,
+`receipt.json` and inventoried `attachments/`.
+
+Name the protected-branch commit or ref explicitly and run:
+
+```text
+python -m tools.intake requirements-package docs/intake/records/RP-YYYY-nnn/rN --base-ref <commit-or-ref>
+```
+
+Review the JSON coverage output and any `RP_*` failure category. A later
+revision is a new `rN` directory; do not modify the base-tree revision to make a
+check pass. HTML is data-only and limited to passive inventoried mockups.
+
+When supplied for compatibility testing, validate a baseline without persisting
+it:
+
+```text
+python -m tools.intake capability-baseline <baseline.json> --package <record>/package.json
+```
+
+Finish with `python -m tools.dev check`. These offline results do not approve,
+merge, release, change repository metadata, activate a host, or authenticate a
+tenant. Follow [RELEASING](../../RELEASING.md) only when a maintainer separately
+executes the human release steps.
