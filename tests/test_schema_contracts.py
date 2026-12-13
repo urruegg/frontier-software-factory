@@ -38,6 +38,15 @@ class SchemaContractsTests(unittest.TestCase):
             (json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
         )
 
+    def _rewrite_schema_and_digest(self, identity, data):
+        path = self.lock_path.parent / schema_contracts.VENDORED_NAMES[identity]
+        content = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        path.write_bytes(content)
+        lock = self._lock()
+        row = next(row for row in lock["schemas"] if row["schema"] == identity)
+        row["sha256"] = hashlib.sha256(content).hexdigest()
+        self._write_lock(lock)
+
     def test_valid_lock_and_schema_lookup(self):
         self.assertEqual(schema_contracts.check_lock(self.root), [])
         for identity, _ in SCHEMAS:
@@ -72,6 +81,33 @@ class SchemaContractsTests(unittest.TestCase):
         self.lock_path.write_bytes(original.replace("\n", "\n\n", 1).encode("utf-8"))
         errors = schema_contracts.check_lock(self.root)
         self.assertTrue(any("canonical" in error for error in errors), errors)
+
+    def test_missing_schema_id_uses_authoritative_schema_constant(self):
+        identity = "frontier-requirements-package/1.0"
+        path = self.lock_path.parent / schema_contracts.VENDORED_NAMES[identity]
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data.pop("$id")
+        self._rewrite_schema_and_digest(identity, data)
+        self.assertEqual(schema_contracts.schema(self.root, identity)["properties"]["schema"]["const"], identity)
+
+    def test_changed_schema_constant_fails_even_without_id(self):
+        identity = "frontier-requirements-package/1.0"
+        path = self.lock_path.parent / schema_contracts.VENDORED_NAMES[identity]
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data.pop("$id")
+        data["properties"]["schema"]["const"] = "wrong/identity"
+        self._rewrite_schema_and_digest(identity, data)
+        with self.assertRaisesRegex(schema_contracts.SchemaContractError, "wrong identity"):
+            schema_contracts.schema(self.root, identity)
+
+    def test_changed_schema_id_fails_even_when_constant_matches(self):
+        identity = "frontier-requirements-package/1.0"
+        path = self.lock_path.parent / schema_contracts.VENDORED_NAMES[identity]
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["$id"] = "wrong/identity"
+        self._rewrite_schema_and_digest(identity, data)
+        with self.assertRaisesRegex(schema_contracts.SchemaContractError, "wrong identity"):
+            schema_contracts.schema(self.root, identity)
 
     def test_duplicate_lock_keys_and_oversized_files_fail(self):
         lock = self._lock()

@@ -155,6 +155,8 @@ class DevTests(unittest.TestCase):
             "docs/intake/schemas/naming-profile.schema.json",
             "docs/intake/schemas/capability-baseline.schema.json",
             "docs/intake/schemas/schemas.lock.json",
+            "tools/schema_contracts.py",
+            "tests/test_schema_contracts.py",
         ):
             self.assertIn(relative, dev.REQUIRED_FILES)
         with mock.patch("tools.schema_contracts.check_lock", return_value=["schema failure"]) as check:

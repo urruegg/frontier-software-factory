@@ -45,6 +45,11 @@ def _invalid_constant(value):
     raise SchemaContractError(f"non-JSON numeric constant: {value}")
 
 
+def _is_junction(path):
+    checker = getattr(path, "is_junction", None)
+    return checker() if checker is not None else False
+
+
 def _regular_bytes(root, relative):
     parts = relative.split("/")
     if (
@@ -57,7 +62,7 @@ def _regular_bytes(root, relative):
     path = root
     for part in parts:
         path /= part
-        if path.is_symlink() or path.is_junction():
+        if path.is_symlink() or _is_junction(path):
             raise SchemaContractError(f"schema path must not be a link: {relative}")
     try:
         with path.open("rb") as stream:
@@ -134,8 +139,13 @@ def _verified_schema(root, identity):
         )
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as error:
         raise SchemaContractError(f"malformed schema JSON: {relative}") from error
-    if not isinstance(data, dict) or data.get("$id", identity) != identity:
-        # Naming profile 1.0 predates use of $id; its schema constant is authoritative.
+    if not isinstance(data, dict):
+        raise SchemaContractError(f"vendored schema has the wrong identity: {identity}")
+    if "$id" in data:
+        if data["$id"] != identity:
+            raise SchemaContractError(f"vendored schema has the wrong identity: {identity}")
+    else:
+        # Schemas without $id use their schema constant as authoritative identity.
         properties = data.get("properties") if isinstance(data, dict) else None
         schema_property = properties.get("schema") if isinstance(properties, dict) else None
         if not isinstance(schema_property, dict) or schema_property.get("const") != identity:

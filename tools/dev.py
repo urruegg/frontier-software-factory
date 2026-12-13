@@ -24,8 +24,9 @@ REQUIRED_FILES = (
     "docs/engineering/superpowers.md", "docs/engineering/workiq.md",
     "docs/templates/README.md", "infra/README.md", "solutions/README.md",
     ".github/skills/factory-intake/SKILL.md",
-    "tools/dev.py", "tools/intake.py", "tools/superpowers.py", "tools/workiq.py",
-    "tests/test_intake.py", "tests/test_dev.py",
+    "tools/dev.py", "tools/intake.py", "tools/schema_contracts.py",
+    "tools/superpowers.py", "tools/workiq.py",
+    "tests/test_intake.py", "tests/test_schema_contracts.py", "tests/test_dev.py",
 )
 MAX_DOC_FILES = 1000
 MAX_DOC_BYTES = 1024 * 1024
@@ -35,6 +36,11 @@ SUBPROCESS_TIMEOUT = 120
 
 def _path(root, portable):
     return Path(root).joinpath(*portable.split("/"))
+
+
+def _is_junction(path):
+    checker = getattr(path, "is_junction", None)
+    return checker() if checker is not None else False
 
 
 def check_structure(root):
@@ -50,7 +56,7 @@ def _owned_markdown(root):
             yield path
     for folder in ("docs", ".github", "infra", "solutions"):
         start = Path(root) / folder
-        if not start.is_dir() or start.is_symlink() or start.is_junction():
+        if not start.is_dir() or start.is_symlink() or _is_junction(start):
             continue
         for directory, directories, files in os.walk(start, followlinks=False):
             current = Path(directory)
@@ -58,7 +64,7 @@ def _owned_markdown(root):
                 name for name in directories
                 if name not in (".git", ".venv", "node_modules", "__pycache__", ".factory-local")
                 and not (current / name).is_symlink()
-                and not (current / name).is_junction()
+                and not _is_junction(current / name)
                 and not (
                     current.relative_to(root).parts[:3] == ("docs", "intake", "records")
                     and name == "artifacts"
@@ -175,14 +181,14 @@ def check_intakes(root):
     records = Path(root) / "docs" / "intake" / "records"
     if not records.exists():
         return []
-    if records.is_symlink() or records.is_junction():
+    if records.is_symlink() or _is_junction(records):
         return ["intake records directory must not be a link"]
     errors = []
     for count, folder in enumerate(sorted(records.iterdir()), start=1):
         if count > MAX_INTAKES:
             errors.append(f"intake inventory exceeds limit ({MAX_INTAKES})")
             break
-        if not folder.is_dir() or folder.is_symlink() or folder.is_junction():
+        if not folder.is_dir() or folder.is_symlink() or _is_junction(folder):
             errors.append(f"unexpected entry in intake records: {folder.name}")
             continue
         manifest = folder / "intake.json"
