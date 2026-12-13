@@ -63,17 +63,32 @@ class DevTests(unittest.TestCase):
         agents = self.root / ".github" / "agents"
         agents.mkdir(parents=True)
         profile = agents / "example.agent.md"
-        for content in (
-            "---\nname: Example\n---\nmodel: mai-code-2\n",
-            "---\nname: Example\nmodel: gpt-6-sol\n---\n",
+        for content, diagnostic in (
+            ("---\nname: Example\n---\nmodel: mai-code-2\n", "model"),
+            ("---\nname: Example\nmodel: gpt-6-sol\n---\n", "model"),
+            (
+                "---\nname: Example\n"
+                'model: "mai-code-2"\nmodel: "mai-code-2"\n---\n',
+                "model",
+            ),
+            ('---\nname: Example\n---\nmodel: "mai-code-2"\n', "model"),
+            ('name: Example\nmodel: "mai-code-2"\n---\n', "opening"),
+            ('---\nname: Example\nmodel: "mai-code-2"\n', "closing"),
+            ('---\nname: Example\n---\n---\nmodel: "mai-code-2"\n', "duplicate"),
         ):
             profile.write_text(content, encoding="utf-8")
             errors = dev.check_agent_models(self.root)
             self.assertTrue(
-                any(str(profile.relative_to(self.root)) in error for error in errors),
+                any(
+                    str(profile.relative_to(self.root)) in error
+                    and diagnostic in error.lower()
+                    for error in errors
+                ),
                 errors,
             )
-        profile.write_text("---\nname: Example\nmodel: mai-code-2\n---\n", encoding="utf-8")
+        profile.write_text(
+            '---\nname: Example\nmodel: "mai-code-2"\n---\n', encoding="utf-8"
+        )
         self.assertEqual(dev.check_agent_models(self.root), [])
 
     def test_subprocess_uses_current_python_and_propagates_failure(self):

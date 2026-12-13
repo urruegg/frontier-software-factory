@@ -147,21 +147,26 @@ def check_agent_models(root):
         if not lines or lines[0] != "---":
             errors.append(f"{relative}: missing opening frontmatter delimiter")
             continue
-        try:
-            closing = lines.index("---", 1)
-        except ValueError:
+        delimiters = [
+            index for index, line in enumerate(lines) if line == "---"
+        ]
+        if len(delimiters) == 1:
             errors.append(f"{relative}: missing closing frontmatter delimiter")
             continue
-        if closing + 1 < len(lines) and lines[closing + 1] == "---":
+        if len(delimiters) > 2:
             errors.append(f"{relative}: duplicate frontmatter delimiter")
             continue
+        closing = delimiters[1]
         models = [
             line
             for line in lines[1:closing]
             if re.match(r"^\s*model\s*:", line)
         ]
-        if len(models) != 1 or models[0] != "model: mai-code-2":
-            errors.append(f"{relative}: frontmatter must contain exactly 'model: mai-code-2'")
+        if len(models) != 1 or models[0] != 'model: "mai-code-2"':
+            errors.append(
+                f'{relative}: frontmatter must contain exactly '
+                f'\'model: "mai-code-2"\''
+            )
     return errors
 
 

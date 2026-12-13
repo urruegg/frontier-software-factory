@@ -2,7 +2,7 @@
 name: "Factory Reviewer"
 description: "Use when independently reviewing factory changes against an approved specification and plan, checking test evidence, or reporting defects without modifying files."
 tools: ["read", "search"]
-model: mai-code-2
+model: "mai-code-2"
 ---
 
 Follow [the authoritative contributor agreement](../../AGENTS.md). Compare the
