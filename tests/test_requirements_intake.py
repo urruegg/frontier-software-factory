@@ -469,6 +469,111 @@ class RequirementsIntakeTests(unittest.TestCase):
         self.assertEqual(json.loads(output.getvalue())["result"], "valid")
 
 
+class CapabilityBaselineTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        shutil.copytree(FIXTURES / "valid-r1", self.root / "record")
+        self.package_path = self.root / "record" / "package.json"
+        self.baseline_path = self.root / "baseline.json"
+        shutil.copy(FIXTURES / "valid-baseline.json", self.baseline_path)
+        self.baseline = json.loads(
+            self.baseline_path.read_text(encoding="utf-8")
+        )
+        self.package = json.loads(
+            self.package_path.read_text(encoding="utf-8")
+        )
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write_baseline(self, value):
+        self.baseline_path.write_text(
+            json.dumps(value, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    def write_package(self, value):
+        self.package_path.write_text(
+            json.dumps(value, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    def validate(self):
+        return requirements_intake.validate_baseline(
+            self.root, self.baseline_path, self.package_path
+        )
+
+    def assert_category(self, expected):
+        with self.assertRaises(requirements_intake.RequirementsIntakeError) as raised:
+            self.validate()
+        self.assertEqual(raised.exception.category, expected)
+
+    def test_valid_lower_token_baseline_binds_authored_package_ids(self):
+        self.assertEqual(
+            self.validate(),
+            {
+                "baseline_id": "baseline-caldova-service-portal-1",
+                "rp_id": "RP-2026-001",
+                "revision": 1,
+                "records": 1,
+                "result": "valid",
+                "category": None,
+            },
+        )
+
+    def test_uppercase_package_ids_resolve_by_exact_case_insensitive_identity(self):
+        self.package["work_packages"][0]["id"] = "wp-cal-1"
+        self.write_package(self.package)
+        self.assertEqual(self.validate()["result"], "valid")
+
+    def test_rp_revision_mismatch_is_reference_error(self):
+        self.baseline["records"][0]["rp_revision"] = 2
+        self.write_baseline(self.baseline)
+        self.assert_category("CB_REFERENCE")
+
+    def test_unknown_subsystem_is_reference_error(self):
+        self.baseline["records"][0]["subsystem_id"] = "subsystem-unknown"
+        self.write_baseline(self.baseline)
+        self.assert_category("CB_REFERENCE")
+
+    def test_unknown_work_package_is_reference_error(self):
+        self.baseline["records"][0]["wp_id"] = "wp-cal-unknown"
+        self.write_baseline(self.baseline)
+        self.assert_category("CB_REFERENCE")
+
+    def test_case_collision_is_rejected(self):
+        duplicate = copy.deepcopy(self.package["work_packages"][0])
+        duplicate["id"] = "wp-cal-1"
+        self.package["work_packages"].append(duplicate)
+        self.write_package(self.package)
+        self.assert_category("CB_CASE_COLLISION")
+
+    def test_completed_record_requires_evidence(self):
+        self.baseline["records"][0]["evidence"] = []
+        self.write_baseline(self.baseline)
+        self.assert_category("CB_EVIDENCE")
+
+    def test_baseline_schema_errors_are_category_cb_schema(self):
+        self.baseline["records"][0]["unexpected"] = True
+        self.write_baseline(self.baseline)
+        self.assert_category("CB_SCHEMA")
+
+    def test_capability_baseline_cli_returns_json(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            status = intake.main([
+                "capability-baseline",
+                str(self.baseline_path),
+                "--root",
+                str(self.root),
+                "--package",
+                str(self.package_path),
+            ])
+        self.assertEqual(status, 0)
+        self.assertEqual(json.loads(output.getvalue())["result"], "valid")
+
+
 class RequirementsSafetyTestCase(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

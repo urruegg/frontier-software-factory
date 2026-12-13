@@ -343,15 +343,27 @@ def main(argv=None):
     requirements_package.add_argument("record", type=Path)
     requirements_package.add_argument("--root", type=Path, default=ROOT)
     requirements_package.add_argument("--base-ref", required=True)
+    capability_baseline = commands.add_parser(
+        "capability-baseline",
+        help="Validate Capability Baseline compatibility without persisting it",
+    )
+    capability_baseline.add_argument("baseline", type=Path)
+    capability_baseline.add_argument("--package", type=Path, required=True)
+    capability_baseline.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args(argv)
     try:
-        if args.command == "requirements-package":
+        if args.command in ("requirements-package", "capability-baseline"):
             from tools import requirements_intake
 
             try:
-                result = requirements_intake.validate_record(
-                    args.root, args.record, args.base_ref
-                )
+                if args.command == "requirements-package":
+                    result = requirements_intake.validate_record(
+                        args.root, args.record, args.base_ref
+                    )
+                else:
+                    result = requirements_intake.validate_baseline(
+                        args.root, args.baseline, args.package
+                    )
             except requirements_intake.RequirementsIntakeError as error:
                 output = error.report or {
                     "error": error.category,

@@ -1,0 +1,33 @@
+{
+  "schema": "frontier-capability-baseline/1.0",
+  "baseline_id": "baseline-caldova-service-portal-1",
+  "supersedes": null,
+  "records": [
+    {
+      "id": "baseline-caldova-service-portal-r1",
+      "rp_id": "rp-2026-001",
+      "rp_revision": 1,
+      "subsystem_id": "subsystem-service-portal",
+      "subsystem_source": "caldova-solution-design",
+      "subsystem_source_version": "synthetic-1",
+      "wp_id": "wp-cal-1",
+      "wp_source": "caldova-planning",
+      "wp_source_version": "synthetic-1",
+      "environment": "TEST",
+      "phase": "integration",
+      "status": "completed",
+      "evidence": [
+        {
+          "id": "evidence-caldova-service-portal-r1",
+          "type": "check-result",
+          "value": "passed",
+          "source": "synthetic-test-run",
+          "observed_at": "2026-12-12T12:00:00Z"
+        }
+      ],
+      "source": "caldova-compatibility-fixture",
+      "source_version": "synthetic-1",
+      "as_of": "2026-12-12T12:00:00Z"
+    }
+  ]
+}

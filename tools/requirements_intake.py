@@ -19,6 +19,7 @@ from . import requirements_projection, schema_contracts
 SOURCE_ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_IDENTITY = "frontier-requirements-package/1.0"
 PROFILE_IDENTITY = "frontier-naming-profile/1.0"
+BASELINE_IDENTITY = "frontier-capability-baseline/1.0"
 RECEIPT_FIELDS = {
     "schema",
     "export_id",
@@ -225,12 +226,12 @@ def _attachment(record, relative, suffix):
     return raw, mode
 
 
-def _schema(root, identity):
+def _schema(root, identity, category="RP_SCHEMA"):
     contract_root = root if (root / "docs" / "intake" / "schemas").is_dir() else SOURCE_ROOT
     try:
         return schema_contracts.schema(contract_root, identity)
     except schema_contracts.SchemaContractError as error:
-        _fail("RP_SCHEMA", str(error))
+        _fail(category, str(error))
 
 
 def _schema_errors(data, schema, category="RP_SCHEMA"):
@@ -781,6 +782,89 @@ def _coverage(package):
         })
     rows.sort(key=lambda row: row["acceptance"])
     return rows
+
+
+def _baseline_json(path, label):
+    path = Path(path)
+    if path.suffix.lower() in ARCHIVES:
+        _fail("CB_SCHEMA", f"archives are not supported: {label}")
+    value, _ = _load_json(path.parent, path.name, "CB_SCHEMA")
+    return value
+
+
+def _casefold_index(rows, kind):
+    index = {}
+    for row in rows:
+        folded = row["id"].casefold()
+        index.setdefault(folded, []).append(row)
+    collisions = [key for key, matches in index.items() if len(matches) != 1]
+    if collisions:
+        _fail(
+            "CB_CASE_COLLISION",
+            f"{kind} identities have an ambiguous case collision",
+        )
+    return {key: matches[0] for key, matches in index.items()}
+
+
+def validate_baseline(root: Path, baseline_path: Path, package_path: Path) -> dict:
+    """Validate baseline compatibility without accepting or persisting it."""
+    root = Path(root).resolve()
+    baseline = _baseline_json(baseline_path, "baseline")
+    package = _baseline_json(package_path, "package")
+    _schema_errors(
+        baseline,
+        _schema(root, BASELINE_IDENTITY, "CB_SCHEMA"),
+        "CB_SCHEMA",
+    )
+    _schema_errors(
+        package,
+        _schema(root, PACKAGE_IDENTITY, "CB_SCHEMA"),
+        "CB_SCHEMA",
+    )
+    subsystems = _casefold_index(package["subsystems"], "Subsystem")
+    work_packages = _casefold_index(package["work_packages"], "Work Package")
+
+    for record in baseline["records"]:
+        if (
+            record["rp_id"].casefold() != package["rp_id"].casefold()
+            or record["rp_revision"] != package["revision"]
+        ):
+            _fail("CB_REFERENCE", "baseline record is not bound to the package revision")
+
+        subsystem = subsystems.get(record["subsystem_id"].casefold())
+        if (
+            subsystem is None
+            or record["subsystem_source"] != subsystem["source"]
+            or record["subsystem_source_version"] != subsystem["source_version"]
+        ):
+            _fail("CB_REFERENCE", "baseline Subsystem is outside the package")
+
+        if record["wp_id"] is not None:
+            work_package = work_packages.get(record["wp_id"].casefold())
+            if (
+                work_package is None
+                or record["wp_source"] != work_package["source"]
+                or record["wp_source_version"] != work_package["source_version"]
+                or work_package["subsystem"]["id"].casefold()
+                != record["subsystem_id"].casefold()
+                or work_package["subsystem"]["source"]
+                != record["subsystem_source"]
+                or work_package["subsystem"]["source_version"]
+                != record["subsystem_source_version"]
+            ):
+                _fail("CB_REFERENCE", "baseline Work Package is outside the package")
+
+        if record["status"] == "completed" and not record["evidence"]:
+            _fail("CB_EVIDENCE", "completed baseline record requires evidence")
+
+    return {
+        "baseline_id": baseline["baseline_id"],
+        "rp_id": package["rp_id"],
+        "revision": package["revision"],
+        "records": len(baseline["records"]),
+        "result": "valid",
+        "category": None,
+    }
 
 
 def validate_record(root: Path, record: Path, base_ref: str) -> dict:
