@@ -6,6 +6,7 @@ from contextlib import redirect_stdout
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -466,6 +467,234 @@ class RequirementsIntakeTests(unittest.TestCase):
             ])
         self.assertEqual(status, 0)
         self.assertEqual(json.loads(output.getvalue())["result"], "valid")
+
+
+class RequirementsSafetyTestCase(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "commit", "--allow-empty", "-qm", "base"],
+            cwd=self.root,
+            check=True,
+        )
+        self.record = self.root / "docs" / "intake" / "records" / "RP-2026-001" / "r1"
+        shutil.copytree(FIXTURES / "valid-r1", self.record)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write_json(self, relative, value):
+        (self.record / relative).write_text(
+            json.dumps(value, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    def rebind_material_inventory(self, package):
+        receipt = json.loads((self.record / "receipt.json").read_text(encoding="utf-8"))
+        receipt["material_inventory"] = sorted(
+            package["material_inventory"], key=lambda row: row["path"].encode()
+        )
+        generated = {
+            "requirements-package.json": (
+                (json.dumps(package, ensure_ascii=False, indent=2) + "\n").encode()
+            ),
+            "requirements-package.md": requirements_projection.markdown(
+                package,
+                self.profile,
+            ),
+        }
+        for row in receipt["material_inventory"]:
+            generated[row["path"]] = (self.record / row["path"]).read_bytes()
+        receipt["output_inventory"] = [
+            row for row in receipt["output_inventory"]
+            if not row["path"].startswith("attachments/")
+        ] + receipt["material_inventory"]
+        for row in receipt["output_inventory"]:
+            row["sha256"] = hashlib.sha256(generated[row["path"]]).hexdigest()
+            row["bytes"] = len(generated[row["path"]])
+        receipt["output_inventory"].sort(key=lambda row: row["path"].encode())
+        receipt["output_manifest_sha256"] = hashlib.sha256(
+            (json.dumps(receipt["output_inventory"], ensure_ascii=False, indent=2) + "\n").encode()
+        ).hexdigest()
+        (self.record / "package.json").write_bytes(
+            generated["requirements-package.json"]
+        )
+        (self.record / "package.md").write_bytes(
+            generated["requirements-package.md"]
+        )
+        self.write_json("receipt.json", receipt)
+
+    @property
+    def profile(self):
+        tests = RequirementsProjectionTests()
+        tests.setUp()
+        return tests.profile
+
+    def validate(self):
+        return requirements_intake.validate_record(self.root, self.record, "HEAD")
+
+    def assert_category(self, expected):
+        with self.assertRaises(requirements_intake.RequirementsIntakeError) as raised:
+            self.validate()
+        self.assertEqual(raised.exception.category, expected)
+
+
+class RequirementsImmutabilityTests(RequirementsSafetyTestCase):
+    def setUp(self):
+        super().setUp()
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "commit", "-qm", "r1"],
+            cwd=self.root,
+            check=True,
+        )
+        self.base_ref = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=self.root,
+            check=True,
+            stdout=subprocess.PIPE,
+        ).stdout.decode().strip()
+        self.r2 = self.root / "docs" / "intake" / "records" / "RP-2026-001" / "r2"
+        shutil.copytree(FIXTURES / "valid-r2", self.r2)
+
+    def check_immutable(self, base_ref=None):
+        requirements_intake.check_immutable_records(
+            self.root, self.base_ref if base_ref is None else base_ref, self.r2
+        )
+
+    def test_untouched_existing_revision_plus_new_revision_passes(self):
+        self.check_immutable()
+
+    def test_existing_revision_byte_change_is_rejected(self):
+        (self.record / "package.md").write_bytes(
+            (self.record / "package.md").read_bytes() + b"\n"
+        )
+        with self.assertRaisesRegex(
+            requirements_intake.RequirementsIntakeError, r"RP_IMMUTABLE"
+        ):
+            self.check_immutable()
+
+    def test_existing_revision_deletion_is_rejected(self):
+        shutil.rmtree(self.record)
+        with self.assertRaisesRegex(
+            requirements_intake.RequirementsIntakeError, r"RP_IMMUTABLE"
+        ):
+            self.check_immutable()
+
+    def test_existing_revision_replacement_is_rejected(self):
+        shutil.rmtree(self.record)
+        shutil.copytree(FIXTURES / "valid-r1", self.record)
+        (self.record / "package.json").write_bytes(
+            (self.record / "package.json").read_bytes().replace(
+                b"service-request-review", b"service-request-change"
+            )
+        )
+        with self.assertRaisesRegex(
+            requirements_intake.RequirementsIntakeError, r"RP_IMMUTABLE"
+        ):
+            self.check_immutable()
+
+    def test_missing_or_invalid_base_ref_is_explicit(self):
+        for base_ref in ("does-not-exist", "", "--help"):
+            with self.subTest(base_ref=base_ref):
+                with self.assertRaisesRegex(
+                    requirements_intake.RequirementsIntakeError,
+                    r"RP_IMMUTABLE",
+                ):
+                    self.check_immutable(base_ref)
+
+
+class RequirementsAttachmentTests(RequirementsSafetyTestCase):
+    def set_attachment(self, relative, raw):
+        path = self.record / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(raw)
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        row = package["material_inventory"][0]
+        row["path"] = relative
+        row["sha256"] = hashlib.sha256(raw).hexdigest()
+        row["bytes"] = len(raw)
+        self.write_json("package.json", package)
+        self.rebind_material_inventory(package)
+
+    def assert_attachment_rejected(self, raw=b"<section>safe</section>\n", suffix=".html"):
+        self.set_attachment(f"attachments/test{suffix}", raw)
+        self.assert_category("RP_ATTACHMENT")
+
+    def test_html_must_be_utf8_passive_content(self):
+        for raw in (
+            b"<section>\x80</section>",
+            b"<script>alert(1)</script>",
+            b"<style>body{display:none}</style>",
+            b"<form></form>",
+            b"<link rel=stylesheet>",
+            b"<iframe srcdoc=test></iframe>",
+            b"<a href='https://example.invalid'>link</a>",
+            b"<img src='data:text/html,test'>",
+            b"<section onclick='run()'>text</section>",
+            b"<section style='color:red'>text</section>",
+        ):
+            with self.subTest(raw=raw):
+                self.assert_attachment_rejected(raw)
+
+    def test_html_at_one_mib_is_allowed(self):
+        prefix, suffix = b"<section>", b"</section>"
+        raw = prefix + (b"a" * (1024 * 1024 - len(prefix) - len(suffix))) + suffix
+        self.set_attachment("attachments/limit.html", raw)
+        self.assertEqual(self.validate()["result"], "valid")
+
+    def test_html_over_one_mib_is_rejected(self):
+        self.assert_attachment_rejected(b"a" * (1024 * 1024 + 1))
+
+    def test_json_at_one_mib_is_allowed_and_over_is_rejected(self):
+        exact = b'""' + (b" " * (1024 * 1024 - 2))
+        self.set_attachment("attachments/limit.json", exact)
+        self.assertEqual(self.validate()["result"], "valid")
+        self.assert_attachment_rejected(
+            exact + b" ",
+            suffix=".json",
+        )
+
+    def test_ordinary_document_accepts_sixteen_mib_boundary_only(self):
+        for size, rejected in (
+            (16 * 1024 * 1024, False),
+            (16 * 1024 * 1024 + 1, True),
+        ):
+            with self.subTest(size=size):
+                raw = b"a" * size
+                if rejected:
+                    self.assert_attachment_rejected(raw, suffix=".txt")
+                else:
+                    self.set_attachment("attachments/limit.txt", raw)
+                    self.assertEqual(self.validate()["result"], "valid")
+
+    def test_symlinks_are_rejected_as_attachments(self):
+        target = self.record / "attachments" / "target.txt"
+        target.write_bytes(b"target")
+        link = self.record / "attachments" / "link.txt"
+        try:
+            os.symlink(target, link)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks are unavailable")
+        package = json.loads((self.record / "package.json").read_text(encoding="utf-8"))
+        row = package["material_inventory"][0]
+        row.update({
+            "path": "attachments/link.txt",
+            "sha256": hashlib.sha256(b"target").hexdigest(),
+            "bytes": 6,
+        })
+        self.write_json("package.json", package)
+        self.rebind_material_inventory(package)
+        self.assert_category("RP_ATTACHMENT")
+
+    def test_archive_suffixes_are_rejected(self):
+        for suffix in (".zip", ".tar", ".tgz", ".gz", ".7z", ".rar", ".bz2", ".xz", ".whl", ".nupkg"):
+            with self.subTest(suffix=suffix):
+                self.assert_attachment_rejected(b"archive", suffix=suffix)
 
 
 if __name__ == "__main__":

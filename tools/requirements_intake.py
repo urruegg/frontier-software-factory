@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from html.parser import HTMLParser
 import json
 import os
 import re
@@ -43,6 +44,13 @@ RESERVED_OUTPUT_PATHS = {
     "requirements-package.md",
 }
 MAX_JSON = 1024 * 1024
+MAX_ATTACHMENT = 16 * 1024 * 1024
+FORBIDDEN_HTML_TAGS = {"script", "style", "form", "link", "iframe"}
+URL_HTML_ATTRIBUTES = {
+    "action", "archive", "background", "cite", "data", "formaction", "href",
+    "longdesc", "manifest", "ping", "poster", "src", "srcdoc", "srcset",
+    "xlink:href",
+}
 
 
 class RequirementsIntakeError(ValueError):
@@ -134,6 +142,43 @@ def _load_json(root, relative, category):
         ), raw
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError) as error:
         _fail(category, f"malformed UTF-8 JSON in {relative}: {error}")
+
+
+class _PassiveHtmlParser(HTMLParser):
+    def handle_starttag(self, tag, attrs):
+        if tag.casefold() in FORBIDDEN_HTML_TAGS:
+            _fail("RP_ATTACHMENT", f"forbidden HTML tag: {tag}")
+        for name, _ in attrs:
+            folded = name.casefold()
+            if folded in URL_HTML_ATTRIBUTES or folded == "style" or folded.startswith("on"):
+                _fail("RP_ATTACHMENT", f"active HTML attribute: {name}")
+
+    handle_startendtag = handle_starttag
+
+
+def _attachment(record, relative, suffix):
+    limit = MAX_JSON if suffix in {".json", ".html"} else MAX_ATTACHMENT
+    raw, mode = _read_regular(record, relative, limit, "RP_ATTACHMENT")
+    if suffix in {".json", ".html"}:
+        try:
+            text = raw.decode("utf-8", "strict")
+        except UnicodeDecodeError as error:
+            _fail("RP_ATTACHMENT", f"attachment is not UTF-8: {relative}: {error}")
+        if suffix == ".json":
+            try:
+                json.loads(text, object_pairs_hook=_unique_object, parse_constant=_constant)
+            except (json.JSONDecodeError, RecursionError, ValueError) as error:
+                _fail("RP_ATTACHMENT", f"attachment is not valid JSON: {relative}: {error}")
+        else:
+            parser = _PassiveHtmlParser(convert_charrefs=True)
+            try:
+                parser.feed(text)
+                parser.close()
+            except (UnicodeError, ValueError) as error:
+                if isinstance(error, RequirementsIntakeError):
+                    raise
+                _fail("RP_ATTACHMENT", f"attachment is not passive HTML: {relative}")
+    return raw, mode
 
 
 def _schema(root, identity):
@@ -316,7 +361,7 @@ def _receipt(package, package_raw, markdown_raw, record):
         seen.add(relative)
         local, raw, role, classification = generated[relative]
         if raw is None:
-            raw, mode = _read_regular(record, local, 16 * 1024 * 1024, "RP_INVENTORY")
+            raw, mode = _attachment(record, local, Path(local).suffix.lower())
         else:
             _, mode = _read_regular(record, local, MAX_JSON, "RP_INVENTORY")
         if (
@@ -357,6 +402,54 @@ def _git(root, arguments, category="RP_REFERENCE"):
     if result.returncode:
         _fail(category, "Git base ref is missing or invalid")
     return result.stdout
+
+
+def check_immutable_records(root: Path, base_ref: str, record: Path) -> None:
+    """Reject changes beneath RP revision directories present in the base tree."""
+    root = Path(root).resolve()
+    record = Path(record)
+    if (
+        not isinstance(base_ref, str)
+        or not base_ref
+        or "\x00" in base_ref
+        or base_ref.startswith("-")
+    ):
+        _fail("RP_IMMUTABLE", "Git base ref is missing or invalid")
+    resolved = _git(
+        root,
+        ["rev-parse", "--verify", "--end-of-options", f"{base_ref}^{{commit}}"],
+        "RP_IMMUTABLE",
+    ).decode("ascii", "strict").strip()
+    if not resolved:
+        _fail("RP_IMMUTABLE", "Git base ref is missing or invalid")
+    try:
+        names = _git(
+            root,
+            ["ls-tree", "-r", "--name-only", base_ref, "--", "docs/intake/records"],
+            "RP_IMMUTABLE",
+        ).decode("utf-8", "strict").splitlines()
+        changed = _git(
+            root,
+            ["diff", "--name-only", resolved, "--", "docs/intake/records"],
+            "RP_IMMUTABLE",
+        ).decode("utf-8", "strict").splitlines()
+    except UnicodeDecodeError:
+        _fail("RP_IMMUTABLE", "Git base-tree paths are not valid UTF-8")
+    revisions = {
+        name[:name.rfind("/package.json")]
+        for name in names
+        if name.endswith("/package.json")
+    }
+    if any(
+        path == revision or path.startswith(f"{revision}/")
+        for revision in revisions
+        for path in changed
+    ):
+        _fail("RP_IMMUTABLE", "an existing base-tree RP revision was changed")
+    try:
+        record.resolve().relative_to(root)
+    except (OSError, ValueError):
+        _fail("RP_IMMUTABLE", "record is outside the repository root")
 
 
 def _base_packages(root, base_ref):
@@ -611,6 +704,7 @@ def validate_record(root: Path, record: Path, base_ref: str) -> dict:
         record.relative_to(root)
     except ValueError:
         _fail("RP_ATTACHMENT", "record is outside the repository root")
+    check_immutable_records(root, base_ref, record)
 
     package, package_raw = _load_json(record, "package.json", "RP_SCHEMA")
     package_schema = _schema(root, PACKAGE_IDENTITY)
