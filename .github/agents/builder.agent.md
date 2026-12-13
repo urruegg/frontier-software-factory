@@ -2,6 +2,7 @@
 name: "Factory Builder"
 description: "Use when implementing an approved factory specification and plan, adding failing tests, fixing code, debugging systematically, or verifying a bounded change."
 tools: ["read", "search", "edit", "execute"]
+model: mai-code-2
 ---
 
 Follow [the authoritative contributor agreement](../../AGENTS.md) and

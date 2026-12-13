@@ -59,6 +59,23 @@ class DevTests(unittest.TestCase):
         (self.root / "README.md").write_text("[outside](../outside.md)\n", encoding="utf-8")
         self.assertTrue(any("outside repository" in error for error in dev.check_links(self.root)))
 
+    def test_agent_model_pin_rejects_missing_or_wrong_model(self):
+        agents = self.root / ".github" / "agents"
+        agents.mkdir(parents=True)
+        profile = agents / "example.agent.md"
+        for content in (
+            "---\nname: Example\n---\nmodel: mai-code-2\n",
+            "---\nname: Example\nmodel: gpt-6-sol\n---\n",
+        ):
+            profile.write_text(content, encoding="utf-8")
+            errors = dev.check_agent_models(self.root)
+            self.assertTrue(
+                any(str(profile.relative_to(self.root)) in error for error in errors),
+                errors,
+            )
+        profile.write_text("---\nname: Example\nmodel: mai-code-2\n---\n", encoding="utf-8")
+        self.assertEqual(dev.check_agent_models(self.root), [])
+
     def test_subprocess_uses_current_python_and_propagates_failure(self):
         with mock.patch.object(dev.subprocess, "run") as run:
             run.return_value.returncode = 7
@@ -78,6 +95,7 @@ class DevTests(unittest.TestCase):
         with (
             mock.patch.object(dev, "check_structure", return_value=[]),
             mock.patch.object(dev, "check_links", return_value=[]),
+            mock.patch.object(dev, "check_agent_models", return_value=[]),
             mock.patch.object(dev, "check_intakes", return_value=[]),
             mock.patch.object(dev, "run_module", return_value=[]) as run,
         ):

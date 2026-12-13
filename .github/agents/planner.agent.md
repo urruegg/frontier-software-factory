@@ -2,6 +2,7 @@
 name: "Factory Planner"
 description: "Use when clarifying factory requirements, brainstorming a solution, reviewing intake gaps, or writing an engineering specification and implementation plan."
 tools: ["read", "search", "edit"]
+model: mai-code-2
 ---
 
 Follow [the authoritative contributor agreement](../../AGENTS.md) and

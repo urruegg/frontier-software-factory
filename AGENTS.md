@@ -19,6 +19,11 @@ Brainstorm and approve architectural changes before planning implementation.
 Work from an approved plan, test behavior first, debug systematically and verify
 actual outcomes before claiming success.
 
+Custom-agent profiles and delegated coding work must use `mai-code-2` unless the
+person explicitly overrides the model for a task. This repository policy does
+not guarantee host availability; report host limits rather than silently
+substituting another model.
+
 Reuse shared helpers and keep changes focused. Errors need actionable messages
 and failing exits; do not turn missing data, denied access or unavailable tools
 into successful defaults. Keep upstream skills unmodified.

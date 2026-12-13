@@ -127,6 +127,44 @@ def check_links(root):
     return errors
 
 
+def check_agent_models(root):
+    """Require repository-owned custom agents to pin the approved model."""
+    root = Path(root)
+    agents = root / ".github" / "agents"
+    if not agents.is_dir():
+        return []
+    errors = []
+    for path in sorted(agents.glob("*.agent.md")):
+        relative = path.relative_to(root)
+        if path.is_symlink():
+            errors.append(f"{relative}: custom-agent profile must not be a link")
+            continue
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError) as error:
+            errors.append(f"{relative}: cannot read custom-agent profile: {error}")
+            continue
+        if not lines or lines[0] != "---":
+            errors.append(f"{relative}: missing opening frontmatter delimiter")
+            continue
+        try:
+            closing = lines.index("---", 1)
+        except ValueError:
+            errors.append(f"{relative}: missing closing frontmatter delimiter")
+            continue
+        if closing + 1 < len(lines) and lines[closing + 1] == "---":
+            errors.append(f"{relative}: duplicate frontmatter delimiter")
+            continue
+        models = [
+            line
+            for line in lines[1:closing]
+            if re.match(r"^\s*model\s*:", line)
+        ]
+        if len(models) != 1 or models[0] != "model: mai-code-2":
+            errors.append(f"{relative}: frontmatter must contain exactly 'model: mai-code-2'")
+    return errors
+
+
 def check_intakes(root):
     from tools.intake import IntakeError, validate_manifest
 
@@ -174,7 +212,12 @@ def run_module(root, module, *arguments):
 
 
 def check(root=ROOT):
-    errors = check_structure(root) + check_links(root) + check_intakes(root)
+    errors = (
+        check_structure(root)
+        + check_links(root)
+        + check_agent_models(root)
+        + check_intakes(root)
+    )
     errors.extend(run_module(root, "tools.superpowers", "verify"))
     errors.extend(run_module(root, "tools.workiq", "check-config"))
     errors.extend(run_module(root, "unittest", "discover", "-s", "tests", "-p", "test_*.py"))
