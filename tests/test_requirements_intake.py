@@ -55,6 +55,54 @@ class RequirementsProjectionTests(unittest.TestCase):
                 self.profile,
             )
 
+    def test_projection_is_independent_of_input_mapping_order(self):
+        def reverse_object_keys(value):
+            if isinstance(value, dict):
+                return {
+                    key: reverse_object_keys(item)
+                    for key, item in reversed(list(value.items()))
+                }
+            if isinstance(value, list):
+                return [reverse_object_keys(item) for item in value]
+            return value
+
+        reordered = reverse_object_keys(self.package)
+        self.assertEqual(
+            requirements_projection.markdown(reordered, self.profile),
+            requirements_projection.markdown(self.package, self.profile),
+        )
+
+    def test_projection_uses_utf8_lf_and_exactly_one_final_lf(self):
+        projected = requirements_projection.markdown(self.package, self.profile)
+        self.assertNotIn(b"\r", projected)
+        self.assertTrue(projected.endswith(b"\n"))
+        self.assertFalse(projected.endswith(b"\n\n"))
+        projected.decode("utf-8")
+
+    def test_projection_uses_profile_display_terms(self):
+        profile = copy.deepcopy(self.profile)
+        profile["display_name_terms"]["requirements_package"] = "RP Record"
+        profile["display_name_terms"]["domain"] = "Business Domain"
+        projected = requirements_projection.markdown(self.package, profile)
+        self.assertTrue(projected.startswith(b"# RP Record RP\\-2026\\-001"))
+        self.assertIn(b"- Business Domain: domain\\-service\\-operations", projected)
+
+    def test_verify_rejects_malformed_utf8_as_rp_projection(self):
+        with self.assertRaisesRegex(ValueError, r"RP_PROJECTION"):
+            requirements_projection.verify(
+                self.package,
+                b"\x80",
+                self.profile,
+            )
+
+    def test_verify_rejects_str_input_as_rp_projection(self):
+        with self.assertRaisesRegex(ValueError, r"RP_PROJECTION"):
+            requirements_projection.verify(
+                self.package,
+                (self.record / "package.md").read_text(encoding="utf-8"),
+                self.profile,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
