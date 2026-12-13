@@ -66,7 +66,7 @@ class DevTests(unittest.TestCase):
             st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT,
         )
         with (
-            mock.patch.object(Path, "is_junction", None),
+            mock.patch.object(Path, "is_junction", None, create=True),
             mock.patch.object(dev.os, "lstat", return_value=result),
         ):
             self.assertTrue(dev._is_junction(Path("reparse-point")))
