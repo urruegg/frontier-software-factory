@@ -125,6 +125,14 @@ unexecuted on this Windows host. Git also emitted non-failing CRLF-conversion
 warnings while temporary immutability repositories read the committed LF
 fixtures.
 
+Task 8 also ran the required whitespace validation from the repository root:
+
+```powershell
+git diff --check
+```
+
+Exact result: exit code `0` with no output.
+
 ## Verification boundary
 
 Offline tests do not prove:
