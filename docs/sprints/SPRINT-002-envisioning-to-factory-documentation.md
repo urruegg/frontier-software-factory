@@ -4,7 +4,7 @@
 |---|---|
 | Version | 0.1 |
 | Date | 2026-12-14 |
-| Status | Design and implementation plan approved 2026-12-14; technical documentation implemented and offline-verified |
+| Status | Design and implementation plan approved 2026-12-14; technical documentation implemented; offline checks assessed and corrections reviewed |
 | Issue | [Factory #4](https://github.com/urruegg/frontier-software-factory/issues/4) |
 | Idea | [Documentation intake](../ideas/2026-12-14-envisioning-to-factory-documentation.md) |
 | Design | [Documentation design](../specs/2026-12-14-envisioning-to-factory-documentation-design.md) |
@@ -30,7 +30,9 @@ implementation and independent Capability Baseline evidence.
 Evidence: [Task 6 documentation verification](../reviews/2026-12-14-envisioning-to-factory-documentation-evidence.md).
 The focused contract ran 11 tests with 11 passed. The full offline gate ran
 183 tests with 179 passed and 4 skipped, ending with `Offline foundation check
-passed`.
+passed`. Base `ac4001c` and head `9f64d20` are recorded as the tested
+revisions. An independent advisory Task 6 review was performed on `9f64d20`,
+and its evidence-reporting corrections are included; it is not human approval.
 
 ## Unperformed actions
 
@@ -40,7 +42,8 @@ passed`.
 | Rendered native Wiki and remote live checks | Not performed |
 | Copilot host discovery or live host/tenant acceptance | Not performed |
 | Human Triage and Gate Spec decisions | Not performed |
-| Independent read-only reviewer | Not performed |
+| Independent advisory Task 6 review of `9f64d20` | Performed; corrections included |
+| Human review and disposition of corrected evidence | Pending |
 | PR approval or maintainer merge | Not performed |
 | Protected repository, label or settings action | Not performed |
 | Tag, release or deployment | Not performed |

@@ -5,9 +5,14 @@
 | Version | 0.1 |
 | Date | 2026-12-14 |
 | Author | AI-assisted engineering |
-| Status | Offline evidence complete; independent and human review pending |
+| Status | Offline evidence assessed; corrections included; human review pending |
 | Scope | Factory #4 documentation branch, canonical wiki journey and publication boundary |
 | References | [Design](../specs/2026-12-14-envisioning-to-factory-documentation-design.md), [plan](../plans/2026-12-14-envisioning-to-factory-documentation-plan.md), [sprint](../sprints/SPRINT-002-envisioning-to-factory-documentation.md) |
+
+- Base tested revision: `ac4001c71588ca9eb365af2ed4d7eae1b773a09d` (`main`)
+- Head tested revision: `9f64d200ea9738d7b16a8a931acfd0c8078e7a08`
+- Platform and runtime versions: Windows_NT; Python 3.14.10; Node.js 26.13.1;
+  PowerShell 7.7.1
 
 ## Reviewed reader journey
 
@@ -43,20 +48,33 @@ package.
 The first full-gate attempt ended at the command's 120-second unittest
 subprocess limit. The suite was then run directly to obtain its exact result
 and, after warming, the final full gate completed in 73.224 seconds with the result
-shown above. The isolated test output also included the expected invalid-CLI
+shown above. After the Task 6 evidence corrections, an isolated rerun completed
+in 82.241 seconds with the same counts. The isolated test output also included
+the expected invalid-CLI
 test usage message and line-ending warnings; neither changed the passing
 result.
 
+## Check status
+
+| Check | Result | Observable evidence |
+|---|---|---|
+| Offline foundation check | Met | `python -m tools.dev check`: 183 tests run, 179 passed, 4 skipped, 0 failed; `Offline foundation check passed` |
+| Focused documentation metadata, navigation and links | Met | `python -m unittest tests.test_docs_wiki -v`: 11/11 passed |
+| Native Wiki publication and rendered navigation | Not assessed | Publication was not authorised or performed; no rendered native evidence exists |
+| Live-access, host discovery and tenant acceptance | Not assessed | No live service or tenant evidence was available or attempted |
+| GitHub server-side controls and protected settings | Not assessed | No server-side control evidence was supplied or checked |
+
 ## Requirement coverage
 
-| Plan criterion | Observed evidence | Assessment |
-|---|---|---|
-| Exact seven-page wiki inventory, metadata and navigation | Focused contract: 11/11 passed | Met |
-| RP-first active entry points and exact Software Factory terminology | Focused terminology and ordering tests passed | Met |
-| Exact producer/receiver map and hash evidence | Focused handover contract passed | Met |
-| Every `RP_*` and `CB_*` diagnostic is documented | Focused troubleshooting contract passed | Met |
-| Complete offline repository verification | Full gate: 183 tests, 4 skipped, 0 failed; foundation passed | Met |
-| Reproducible reader journey and human/host boundary | Seven-page inventory and this evidence reviewed locally | Met |
+| Producer requirement (document and ID) | Factory requirement and criterion (baseline or spec reference) | Plan task | Observed evidence | Assessment |
+|---|---|---|---|---|
+| [Documentation design](../specs/2026-12-14-envisioning-to-factory-documentation-design.md), current reader journey | Keep one canonical seven-page journey with metadata, navigation and exact local links | Tasks 4-5 | Focused contract ran 11/11 tests; exact page inventory is recorded above | Met |
+| [Documentation design](../specs/2026-12-14-envisioning-to-factory-documentation-design.md), RP-first terminology | Active entry points use Frontier Software Factory and order the RP route before legacy content | Tasks 2-3 | Focused route-ordering and terminology assertions passed | Met |
+| [Documentation design](../specs/2026-12-14-envisioning-to-factory-documentation-design.md), exact handover map | Document the four producer/receiver filename rows and byte-preserving hash evidence | Task 3 | Focused handover-map and hash assertions passed | Met |
+| [Documentation design](../specs/2026-12-14-envisioning-to-factory-documentation-design.md), diagnostics | Document every implemented `RP_*` and `CB_*` diagnostic | Task 5 | Focused troubleshooting assertions passed | Met |
+| [Approved plan](../plans/2026-12-14-envisioning-to-factory-documentation-plan.md), Task 6 Step 1-2 | Run the focused contract and full offline repository gate, recording exact counts | Task 6 | Focused: 11/11 passed. Full gate: 183 run, 179 passed, 4 skipped, 0 failed; foundation passed | Met |
+| [Approved plan](../plans/2026-12-14-envisioning-to-factory-documentation-plan.md), Task 6 Step 3-4 | Record the reproducible reader journey and keep publication and human actions unexecuted | Task 6 | Seven-page inventory, commands, limitations and separate unavailable-action statuses are recorded below | Met |
+| [Approved plan](../plans/2026-12-14-envisioning-to-factory-documentation-plan.md), Task 6 Step 5 | Obtain independent read-only review without treating it as human approval | Task 6 | Independent advisory review of head `9f64d20` is recorded below; corrections from that review are included | Met |
 
 ## Unperformed and unavailable actions
 
@@ -70,17 +88,22 @@ result.
 | PR creation, approval or maintainer merge | Not performed | Human-only actions remain pending |
 | Repository setting, protection or protected-label action | Not performed | No repository configuration changed |
 | Tag, release or deployment | Not performed | No release or hosting action attempted |
-| Independent read-only Factory Reviewer | Not performed in Task 6 | Subagent dispatch was explicitly excluded; this file is not independent review |
+| Independent advisory Task 6 review | Performed | Read-only advisory review of `9f64d200ea9738d7b16a8a931acfd0c8078e7a08` performed after the initial commit; this correction set incorporates its findings |
+| Human review and disposition | Not performed | Maintainer review and decision remain pending |
 
 Passing offline checks do not prove native publication, live host discovery,
 human approval, merge, release or server-enforced controls.
 
 ## Review outcome and known limitations
 
-The builder performed a read-only scope and whitespace review against the
-approved design, plan and `main...HEAD` branch diff. No blocking finding was
-identified. This advisory self-review is not independent review and is not
-human approval.
+The independent advisory Task 6 review assessed
+`9f64d200ea9738d7b16a8a931acfd0c8078e7a08` against the approved design, plan
+and branch diff. It found four evidence-reporting corrections: use the
+template five-column coverage table, record tested revisions and
+platform/runtime, mark unavailable checks `Not assessed`, and record the
+review outcome separately from human review. Those corrections are included
+here. The advisory review is not human approval, and human review of the
+corrected head remains pending.
 
 Known limitations:
 
@@ -91,6 +114,5 @@ Known limitations:
   unverified.
 - Locked package restoration still reports that the canonical npmjs integrity
   comparison requires approved public Microsoft mirror network access.
-- The task worktree does not contain a reviewer result from a separate agent.
 
 No tokens, account caches, private tenant data or secret values are included.
