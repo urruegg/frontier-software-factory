@@ -5,6 +5,10 @@
 connects accepted intake, specification approval, planning, test-first work,
 systematic debugging, verification and independent review. These are coding
 workflows, not runtime business-agent policies or deployment authorization.
+After the receiver journey, use the
+[Factory engineering wiki](../wiki/engineering.md) to distinguish an accepted
+handover, approved specification and plan, reviewed implementation and release;
+it does not replace live-acceptance evidence or human approval.
 
 ## Where HVE Core fits
 
