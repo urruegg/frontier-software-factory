@@ -1,13 +1,34 @@
 # Frontier Software Factory
 
-A customer-neutral repository template for turning an approved Frontier
-Envisioning 2.0.0 outcome into a reviewed engineering handover and implementation
-plan.
+**Turn a reviewed Frontier Envisioning handover into a governed software
+delivery baseline on GitHub.**
+
+Frontier Software Factory is a customer-neutral mono-repository template for
+Microsoft Innovation Hub delivery teams. It receives one reviewed Frontier
+Envisioning Requirements Package, preserves the exact business/design evidence,
+then guides Triage, specification, test-first implementation, review and
+reported engineering status.
 
 **One generated repository represents one customer/domain factory.** The
-foundation supplies intake, coding-agent guidance, Superpowers, documentation
-conventions and validation. It does not choose an application runtime, deploy
-resources into a tenant or replace human approval.
+factory supplies intake, path boundaries, coding-agent guidance, Superpowers,
+documentation conventions and offline validation. It does not choose an
+application runtime, provision a tenant, deploy resources or replace human
+approval.
+
+## See the handover, start the factory
+
+| Reader | Start here |
+|---|---|
+| First-time reader | [Wiki overview](docs/wiki/overview.md) |
+| Maintainer creating a repository | [Setup journey](docs/wiki/setup.md) |
+| Engineer receiving Envisioning output | [Requirements Package handover](docs/wiki/handover.md) |
+| Architect or reviewer | [Contracts and traceability](docs/wiki/contracts.md) |
+| Coding team | [Engineering lifecycle](docs/wiki/engineering.md) |
+| Troubleshooter | [Diagnostics and recovery](docs/wiki/troubleshooting.md) |
+
+The [canonical wiki](docs/wiki/README.md) is maintained in this repository.
+The native GitHub Wiki is a separately published mirror, not another source of
+truth.
 
 ## Current handover flow
 
@@ -25,6 +46,21 @@ ordinary-file layout, byte-preserving copy map and M1 receiver command, read the
 [RP handover guide](docs/wiki/handover.md). The
 [detailed intake contract](docs/intake/README.md) remains authoritative for
 receiver semantics.
+
+## What crosses the boundary
+
+| Frontier Envisioning produces | The Factory receives |
+|---|---|
+| One `frontier-requirements-package/1.0` revision | Canonical `package.json` plus deterministic `package.md` |
+| One exact external export receipt | `receipt.json` with output and material inventory evidence |
+| Approved attachments and passive HTML mockups | Byte-identical files under `attachments/` |
+| One naming profile and proposed work breakdown | Receiver terminology, traceable Features and Work Packages |
+| Optional independent Capability Baseline | Validation-only compatibility input in M1 |
+
+Only the Requirements Package crosses into engineering. The package carries
+business scope, retained IDs, acceptance coverage, readiness and traceable
+attachments. GitHub issues, specifications, plans and implementation evidence
+remain owned by the receiving repository.
 
 ## Start here
 
@@ -104,6 +140,20 @@ The [foundation design](docs/specs/2026-11-10-factory-foundation-design.md),
 [implementation plan](docs/plans/2026-11-10-factory-foundation-implementation.md)
 and [implementation evidence](docs/reviews/2026-11-10-foundation-evidence.md)
 record scope, execution and observed boundaries.
+
+## Know the boundaries
+
+- **Receiver, not runtime.** M1 validates a supplied handover. It does not
+  create or deploy a customer application.
+- **Evidence, not approval.** Valid JSON, matching hashes and passing checks do
+  not approve transfer, Triage, Gate Spec, a merge or a release.
+- **Human gates remain human.** A maintainer owns repository settings,
+  protected-label decisions, issue disposition, approvals, merges, releases
+  and deployment.
+- **Ordinary files, no archive intake.** ZIP/TAR/7z files are not unpacked or
+  executed as handover input.
+- **Customer-neutral by default.** Examples use the fictitious Caldova
+  Industrial AG. Real customer content stays in an approved destination.
 
 ## License
 
