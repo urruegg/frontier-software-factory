@@ -4,7 +4,7 @@
 |---|---|
 | Version | 0.1 |
 | Date | 2026-12-14 |
-| Status | Design and implementation plan approved 2026-12-14; implementation in progress |
+| Status | Design and implementation plan approved 2026-12-14; technical documentation implemented and offline-verified |
 | Issue | [Factory #4](https://github.com/urruegg/frontier-software-factory/issues/4) |
 | Idea | [Documentation intake](../ideas/2026-12-14-envisioning-to-factory-documentation.md) |
 | Design | [Documentation design](../specs/2026-12-14-envisioning-to-factory-documentation-design.md) |
@@ -21,11 +21,29 @@ implementation and independent Capability Baseline evidence.
 
 | Item | Acceptance | Dependencies | State |
 |---|---|---|---|
-| DOC-01 Current entry points | README, docs index, onboarding and intake route use Software Factory and RP-first wording | Design approval | Draft |
-| DOC-02 Wiki journey | Seven canonical wiki pages with navigation, source authority and no native-publication claim | Design approval | Draft |
-| DOC-03 End-to-end handover | Exact producer/receiver file layout, commands, gates and Caldova example | DOC-01, DOC-02 | Draft |
-| DOC-04 Troubleshooting | `RP_*`/`CB_*`, immutability, path, mockup and host symptoms | DOC-03 | Draft |
-| DOC-05 Verification | Page coverage/terminology/link tests and full offline check | DOC-01-DOC-04 | Draft |
+| DOC-01 Current entry points | README, docs index, onboarding and intake route use Software Factory and RP-first wording | Design approval | Implemented |
+| DOC-02 Wiki journey | Seven canonical wiki pages with navigation, source authority and no native-publication claim | Design approval | Implemented |
+| DOC-03 End-to-end handover | Exact producer/receiver file layout, commands, gates and Caldova example | DOC-01, DOC-02 | Implemented |
+| DOC-04 Troubleshooting | `RP_*`/`CB_*`, immutability, path, mockup and host symptoms | DOC-03 | Implemented |
+| DOC-05 Verification | Page coverage/terminology/link tests and full offline check | DOC-01-DOC-04 | Implemented and offline-verified |
+
+Evidence: [Task 6 documentation verification](../reviews/2026-12-14-envisioning-to-factory-documentation-evidence.md).
+The focused contract ran 11 tests with 11 passed. The full offline gate ran
+183 tests with 179 passed and 4 skipped, ending with `Offline foundation check
+passed`.
+
+## Unperformed actions
+
+| Action | State |
+|---|---|
+| Native GitHub Wiki publication and configuration | Not performed |
+| Rendered native Wiki and remote live checks | Not performed |
+| Copilot host discovery or live host/tenant acceptance | Not performed |
+| Human Triage and Gate Spec decisions | Not performed |
+| Independent read-only reviewer | Not performed |
+| PR approval or maintainer merge | Not performed |
+| Protected repository, label or settings action | Not performed |
+| Tag, release or deployment | Not performed |
 
 No product behavior, native Wiki publication, release, repository setting,
 deployment or protected-label action is included.
