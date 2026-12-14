@@ -26,9 +26,49 @@ not a substitute for criterion-specific evidence.
 |---|---|---|---|---|
 | <source reference> | <requirement ID and exact criterion> | <task ID or heading> | <result and evidence reference, or reason missing> | Not assessed |
 
-## Frontier compatibility receipt
+## Requirements Package receiver result
 
-Use for a [native Frontier handoff](../intake/README.md#frontier-export-handoff).
+Use for the exact M1
+[Requirements Package handover](../intake/README.md#requirements-package-receiver-m1).
+Keep this receipt outside the producer output and record supplied files; do not
+rewrite their bytes to make a result pass.
+
+- Producer revision/export identity: <full producer revision and sanitized export reference>
+- RP identity and revision: <`RP-YYYY-nnn` and `rN`>
+- Producer/receiver map result: <confirmed exact-byte copies or named gap>
+  - `requirements-package.json` → `package.json`
+  - `requirements-package.md` → `package.md`
+  - caller-named external receipt → `receipt.json`
+  - each inventoried attachment → the same path below `attachments/`
+- Receiver revision: <full commit actually used for validation>
+- Validation command: <exact `python -m tools.intake requirements-package ... --base-ref ...` command>
+- `--base-ref`: <exact protected-branch commit or ref and why it was authoritative>
+- Exit/result: <exit code, canonical coverage result, or fixed failure category>
+- RP failure category, if any: <`RP_SCHEMA`, `RP_PROJECTION`, `RP_RECEIPT`, `RP_INVENTORY`, `RP_ATTACHMENT`, `RP_REFERENCE`, `RP_SUPERSESSION`, `RP_SIGNOFF`, `RP_IMMUTABLE` or `RP_COVERAGE`; Not applicable on a passing result>
+- Capability Baseline compatibility command, if attempted: <exact command or Not performed>
+- CB failure category, if any: <`CB_SCHEMA`, `CB_REFERENCE`, `CB_CASE_COLLISION` or `CB_EVIDENCE`; Not applicable on a passing validation-only result>
+- Immutable revision outcome: <new `rN` is beside prior revisions and no merged revision changed, moved or was deleted, or named gap>
+- External receipt evidence reference: <sanitized reference to evidence proving the exact external receipt>
+
+Passing technical validation does not prove human Triage, Gate Spec approval,
+Capability Baseline acceptance, issue/PR creation, approval, merge, repository
+setting changes, host discovery, live tenant access or release/deployment.
+Record each of those actions as `Not performed` unless there is separate,
+authoritative human or host evidence:
+
+| Human, repository or host action | Status | Separate evidence/reference |
+|---|---|---|
+| Triage disposition or baseline acceptance | Not performed | <reference or reason> |
+| Gate Spec decision | Not performed | <reference or reason> |
+| Issue/PR creation, approval, merge or closure | Not performed | <reference or reason> |
+| Protected-branch, metadata or repository-setting action | Not performed | <reference or reason> |
+| Copilot host discovery or live service/tenant check | Not performed | <reference or reason> |
+| Tag, release or deployment | Not performed | <reference or reason> |
+
+## Legacy Frontier 1.x compatibility receipt
+
+Use only for a
+[legacy Frontier 1.x starter handoff](../intake/README.md#legacy-frontier-1x-starter-compatibility).
 Record the result outside the producer ZIP and intake manifest.
 
 - Frontier Envisioning producer revision: <full commit and evidence reference>
