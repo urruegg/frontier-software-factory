@@ -10,7 +10,14 @@ Follow the [intake contract](../../../docs/intake/README.md) and
 workflow, not permission to authenticate, retrieve broadly, execute imports,
 approve work or deploy.
 
-## Procedure
+## Native Frontier handoff
+
+For a native Frontier starter ZIP with a supplied v1 record, follow the
+[receiver procedure](../../../docs/intake/README.md#frontier-export-handoff)
+and record its compatibility receipt instead of creating a new intake record.
+The same transfer, untrusted-content and human review rules apply.
+
+## Intake from loose files
 
 1. Confirm selected solution/agent IDs, scope, owners, exact source files and
    destination repository/visibility. Confirm classification and transfer

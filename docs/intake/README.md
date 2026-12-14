@@ -7,12 +7,12 @@ and [Work IQ procedure](../engineering/workiq.md).
 
 ## Record and disposition
 
-Copy the [manifest template](intake.template.json) to
-`docs\intake\records\<intake-id>\intake.json`. The template is deliberately
-invalid until real acquisition and review evidence replace its empty fields
-and `not-performed` acquisition status. Do not copy synthetic approvals into a
-real intake. A [human-readable review template](../templates/intake.md) can
-accompany the manifest.
+When building a new record from loose files, copy the
+[manifest template](intake.template.json) to `docs\intake\records\<intake-id>\intake.json`.
+The template is deliberately invalid until real acquisition and review evidence
+replace its empty fields and `not-performed` acquisition status. Do not copy
+synthetic approvals into a real intake. A
+[human-readable review template](../templates/intake.md) can accompany the manifest.
 
 Use stable, lowercase-hyphenated solution/agent IDs. Each selected solution
 records scope and owners and maps to `solutions\<solution-id>\` as described in
@@ -78,6 +78,10 @@ objects; missing/N/A declarations have those fields set to `null`.
 
 ## Safe local workflow
 
+Use these steps for intake from selected loose files. For a native Frontier
+starter ZIP with a supplied v1 record, use the [handoff procedure](#frontier-export-handoff)
+instead. The same transfer and human review requirements apply to both routes.
+
 1. Confirm intended source/user/tenant, selected files and destination policy
    through the [Work IQ guidance](../engineering/workiq.md). Authentication is
    interactive and separate from GitHub.
@@ -132,6 +136,29 @@ authenticity of an original source digest, live retrieval or human approval.
 Malformed input, missing files, digest mismatches and subprocess failures return
 nonzero with errors. No command installs packages, signs in, contacts M365 or
 downloads a fallback.
+
+## Frontier export handoff
+
+Frontier Envisioning's native starter ZIP is a distribution, not an intake
+artifact. For an approved handoff, retain the exact delivered ZIP for hashing
+and use its supplied v1 intake record and selected, approved baseline files
+after they have been made available as ordinary files. Do not feed the ZIP to
+intake tooling, execute code from it or rewrite the supplied record.
+
+From a trusted Factory checkout, use the existing receiver with the approved
+baseline root and manifest path:
+
+```text
+python -m tools.intake validate <baseline-root>/docs/intake/records/<intake-id>/intake.json --root <baseline-root>
+```
+
+Add `--source-root <approved-originals-root>` only when approved original
+bytes are available to verify. Hash the exact ZIP locally and compare with the
+producer's reported SHA-256. Record mismatches and missing provenance without
+claiming verification. Fill the
+[compatibility receipt](../templates/evidence.md#frontier-compatibility-receipt)
+with the actual receiver result; the producer's export result is not a
+receiver result. Keep human decisions on transfer and disposition separate.
 
 ## Baseline history
 

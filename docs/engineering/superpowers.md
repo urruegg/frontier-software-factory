@@ -6,6 +6,21 @@ connects accepted intake, specification approval, planning, test-first work,
 systematic debugging, verification and independent review. These are coding
 workflows, not runtime business-agent policies or deployment authorization.
 
+## Where HVE Core fits
+
+- **Adopt** the [RPI review coverage pattern](https://github.com/microsoft/hve-core/blob/c7a549ff68d2ad96257e36abe0e724cada063002/.github/skills/rpi/rpi-review/templates/review-log.md#acceptance-and-change-coverage):
+  link source requirements to tasks and observed results; keep human decisions
+  separate from findings and mark unverified criteria `Not assessed`.
+- **Adapt** the [Design Thinking handoff pattern](https://github.com/microsoft/hve-core/blob/c7a549ff68d2ad96257e36abe0e724cada063002/.github/skills/design-thinking/dt-rpi-integration/references/rpi-handoff-contract.md):
+  record a Frontier compatibility receipt over the existing ZIP and v1 intake
+  record. No new intake format or tool is needed.
+- **Defer** model-backed evaluations, agent/skill frontmatter lint and live host
+  verification. This change is an offline documentation and workflow update;
+  [live checks](verification.md#host-and-tenant-evidence) remain separate.
+- **Reject** replacing the pinned Superpowers workflow with HVE/RPI orchestration
+  or treating HVE as an authorization layer. No HVE installation is required.
+  Keep the existing intake schema, hashing, human review and server-side controls.
+
 ## Reviewed upstream and exact inventory
 
 Reviewed on **2026-11-10** using the official
