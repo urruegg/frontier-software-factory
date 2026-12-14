@@ -16,11 +16,12 @@ for Caldova Industrial AG. The producer selects ordinary files from a fresh
 export destination:
 
 ```text
-<fresh-export-destination>/
-  requirements-package.json
-  requirements-package.md
-  attachments/
-    operating-context.md
+<caller-selected-parent>/
+  <fresh-export-destination>/
+    requirements-package.json
+    requirements-package.md
+    attachments/
+      operating-context.md
   caldova-export-receipt.json
 ```
 
@@ -61,6 +62,17 @@ Receiver filenames are normalised for layout; file content is not rewritten.
 For every row, compare the producer and receiver hashes or byte-for-byte
 content and confirm equality. A changed result is evidence of a transformation
 and must not be presented as an unchanged M1 handover.
+
+For example, a successful SHA-256 comparison for every copied row is positive:
+
+| Copy | Factory receiver file | Producer hash | Receiver hash | Result |
+|---|---|---|---|---|
+| JSON | `package.json` | `0f3b7a3c6adf1d2e9c84b5a7601e2d3f4a5b6c7d8e9f0123456789abcdef0123` | `0f3b7a3c6adf1d2e9c84b5a7601e2d3f4a5b6c7d8e9f0123456789abcdef0123` | Equal |
+| Markdown | `package.md` | `9a8b7c6d5e4f3210fedcba9876543210abcdeffedcba98765432100123456789` | `9a8b7c6d5e4f3210fedcba9876543210abcdeffedcba98765432100123456789` | Equal |
+| Receipt | `receipt.json` | `4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01234567` | `4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01234567` | Equal |
+| Attachment | `attachments/operating-context.md` | `b1c2d3e4f5061728394a5b6c7d8e9f00123456789abcdef0123456789abcdef0` | `b1c2d3e4f5061728394a5b6c7d8e9f00123456789abcdef0123456789abcdef0` | Equal |
+
+These are positive examples, not recorded hashes for a particular handover.
 
 HTML is admitted only when inventoried as passive `mockup` data. It is never
 rendered or executed by the intake tooling.

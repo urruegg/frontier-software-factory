@@ -242,6 +242,29 @@ class DocumentationWikiContractTests(unittest.TestCase):
         self.assertIn("package.json", text)
         self.assertIn("package.md", text)
         self.assertIn("receipt.json", text)
+        self.assertRegex(
+            text,
+            r"(?m)^  <fresh-export-destination>/\n"
+            r"(?s:.+?)^  caldova-export-receipt\.json$",
+        )
+        self.assertRegex(
+            text,
+            r"receipt remains outside\s+the producer output directory",
+        )
+        equality_rows = (
+            ("JSON", "package.json"),
+            ("Markdown", "package.md"),
+            ("Receipt", "receipt.json"),
+            ("Attachment", "attachments/operating-context.md"),
+        )
+        for label, receiver in equality_rows:
+            with self.subTest(hash_equality=label):
+                self.assertRegex(
+                    text,
+                    rf"(?m)^\|\s*{re.escape(label)}\s*\|\s*`{re.escape(receiver)}`"
+                    rf"\s*\|\s*`[0-9a-f]{{64}}`\s*\|\s*`[0-9a-f]{{64}}`\s*"
+                    r"\|\s*Equal\s*\|\s*$",
+                )
 
     def test_troubleshooting_names_every_diagnostic_category(self):
         path = WIKI / "troubleshooting.md"
