@@ -257,14 +257,27 @@ class DocumentationWikiContractTests(unittest.TestCase):
             ("Receipt", "receipt.json"),
             ("Attachment", "attachments/operating-context.md"),
         )
+        parsed_rows = {}
+        for match in re.finditer(
+            r"(?m)^\|\s*([^|]+?)\s*\|\s*`([^`]+)`\s*\|\s*"
+            r"`([0-9a-f]{64})`\s*\|\s*`([0-9a-f]{64})`\s*\|"
+            r"\s*([^|]+?)\s*\|\s*$",
+            text,
+        ):
+            label, receiver, producer_hash, receiver_hash, result = match.groups()
+            parsed_rows[label.strip()] = (
+                receiver,
+                producer_hash,
+                receiver_hash,
+                result.strip(),
+            )
         for label, receiver in equality_rows:
             with self.subTest(hash_equality=label):
-                self.assertRegex(
-                    text,
-                    rf"(?m)^\|\s*{re.escape(label)}\s*\|\s*`{re.escape(receiver)}`"
-                    rf"\s*\|\s*`[0-9a-f]{{64}}`\s*\|\s*`[0-9a-f]{{64}}`\s*"
-                    r"\|\s*Equal\s*\|\s*$",
-                )
+                self.assertIn(label, parsed_rows)
+                actual_receiver, producer_hash, receiver_hash, result = parsed_rows[label]
+                self.assertEqual(actual_receiver, receiver)
+                self.assertEqual(producer_hash, receiver_hash)
+                self.assertEqual(result, "Equal")
 
     def test_troubleshooting_names_every_diagnostic_category(self):
         path = WIKI / "troubleshooting.md"
