@@ -65,6 +65,8 @@ authoritative human or host evidence:
 | Copilot host discovery or live service/tenant check | Not performed | <reference or reason> |
 | Tag, release or deployment | Not performed | <reference or reason> |
 
+<a id="frontier-compatibility-receipt"></a>
+
 ## Legacy Frontier 1.x compatibility receipt
 
 Use only for a

@@ -85,7 +85,7 @@ def markdown_headings(text):
 
 
 def heading_anchors(text):
-    anchors = set()
+    anchors = set(re.findall(r'(?i)<a\s+id=["\']([^"\']+)["\']\s*></a>', text))
     counts = {}
     for heading in re.findall(r"(?m)^#{1,6}\s+(.+?)\s*$", text):
         anchor = re.sub(r"[^\w\- ]", "", heading.strip().lower(), flags=re.UNICODE)
@@ -168,6 +168,19 @@ class DocumentationWikiContractTests(unittest.TestCase):
                         heading_anchors(read(destination)),
                         f"{source.name} has broken anchor {target}",
                     )
+
+    def test_reviewer_compatibility_receipt_link_target_exists(self):
+        source = ROOT / ".github" / "agents" / "reviewer.agent.md"
+        target = "../../docs/templates/evidence.md#frontier-compatibility-receipt"
+        self.assertIn(target, list(markdown_targets(read(source))))
+        path_part, _, anchor = target.partition("#")
+        destination = (source.parent / path_part).resolve()
+        self.assertTrue(destination.is_file(), f"reviewer has broken link {target}")
+        self.assertIn(
+            anchor,
+            heading_anchors(read(destination)),
+            f"reviewer has broken anchor {target}",
+        )
 
     def test_root_links_the_wiki_and_handover(self):
         text = read(ROOT / "README.md")
