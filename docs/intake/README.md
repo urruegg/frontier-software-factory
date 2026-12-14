@@ -5,7 +5,123 @@ not approve a build, authenticate a reviewer, retrieve files, or authorize a
 deployment. See the [foundation design](../specs/2026-11-10-factory-foundation-design.md)
 and [Work IQ procedure](../engineering/workiq.md).
 
-## Record and disposition
+## Requirements Package receiver (M1)
+
+For Frontier Envisioning 2.0.0, the producer publishes ordinary files rather
+than an archive. Put one unchanged revision below
+`docs/intake/records/RP-YYYY-nnn/rN/`; `N` and `rN` are the published identity
+and revision, not values that the receiver invents. The external receipt is
+the producer's caller-named receipt outside its output directory. Copy the
+selected producer files into the Factory receiver with this exact mapping:
+
+| Producer file | Factory receiver file | Copy rule |
+|---|---|---|
+| `requirements-package.json` | `package.json` | Exact bytes |
+| `requirements-package.md` | `package.md` | Exact bytes |
+| Producer's caller-named external receipt | `receipt.json` | Exact bytes |
+| Each inventoried attachment | Same relative path below `attachments/` | Exact bytes |
+
+The canonical JSON, deterministic Markdown projection, external receipt and
+every inventoried attachment therefore remain unchanged. Do not normalize line
+endings, reserialise JSON, regenerate the projection, rename an attachment path
+or repair content while copying. The tools read the receiver as ordinary files;
+ZIP, TAR, 7z and other archives are not intake routes and are never unpacked.
+HTML is admitted only as inventoried passive `mockup` data: it is not rendered
+or executed.
+
+An eligible later revision is added beside earlier revisions:
+
+```text
+docs/intake/records/RP-YYYY-nnn/r1/
+docs/intake/records/RP-YYYY-nnn/r2/
+```
+
+Merged revisions are immutable. Never edit, delete, move or extend an existing
+`rN` path. Validate the incoming revision against the authoritative protected
+branch tree:
+
+```text
+python -m tools.intake requirements-package docs/intake/records/RP-YYYY-nnn/rN --base-ref <commit-or-ref>
+```
+
+`--base-ref` is mandatory. It names the protected-branch commit or ref whose
+tree is the authority for prior RP records and immutability; do not substitute
+the current working tree. The receiver validates the locked v2.0.0 schema,
+exact Markdown projection, external receipt, byte inventories, references,
+supersession, exactly one in-scope `PRIMARY`, sign-off binding, passive
+attachment safety and immutable base-tree revisions. It returns a canonical
+coverage report or fails with one of the fixed categories:
+
+`RP_SCHEMA`, `RP_PROJECTION`, `RP_RECEIPT`, `RP_INVENTORY`,
+`RP_ATTACHMENT`, `RP_REFERENCE`, `RP_SUPERSESSION`, `RP_SIGNOFF`,
+`RP_IMMUTABLE` or `RP_COVERAGE`.
+
+A failure stops receipt and requires the producer, mapping or evidence to be
+corrected; it must not be converted into a successful handover or a human
+disposition.
+
+### Capability Baseline compatibility check (validation only)
+
+M1 can validate a supplied Capability Baseline fixture against the package:
+
+```text
+python -m tools.intake capability-baseline <baseline.json> --package <record>/package.json
+```
+
+`CB_SCHEMA`, `CB_REFERENCE`, `CB_CASE_COLLISION` or `CB_EVIDENCE` reports an
+incompatibility. A successful check is validation only: it does not accept,
+create, persist, project or emit a Capability Baseline, create an engineering
+record or authorize a gate.
+
+### Handover responsibility boundaries
+
+#### Technical receiver validation
+
+| M1 does | M1 does not |
+|---|---|
+| Offline byte, schema, projection, receipt, inventory, reference, coverage, sign-off and immutability validation with fixed diagnostics | Human judgement, issue creation, build permission or approval |
+
+#### Human Triage
+
+| M1 supplies | Human Triage decides separately |
+|---|---|
+| Validated receiver result and external receipt | Disposition, baseline acceptance and whether the handover may proceed |
+
+#### Gate Spec
+
+| M1 supplies | Gate Spec remains separate |
+|---|---|
+| Package and validation evidence for later consideration | Creation, approval and permission to implement; sign-off is not implementation permission |
+
+#### Repository controls
+
+| M1 checks | Repository actions remain separate |
+|---|---|
+| Supplied `--base-ref` tree for prior revision immutability | Issue/PR creation, protection or setting changes, labels, approval, merge and closure |
+
+#### Host and release actions
+
+| M1 establishes | Human or host evidence is still required |
+|---|---|
+| An offline receiver result | Copilot/host discovery, live tenant or external-service behaviour, tag, release and deployment |
+
+The M1 command neither creates an issue nor accepts a baseline. A caller must
+record its exact command, selected base ref, result and any sanitized evidence
+in an external [evidence receipt](../templates/evidence.md#requirements-package-receiver-result).
+Human Triage, Gate Spec, repository, host and release actions remain separate
+decisions with their own evidence.
+
+Contract hashes and source authority are recorded in
+[`schemas.lock.json`](schemas/schemas.lock.json); the boundaries are governed by
+[ADR-0001](../adr/0001-m1-receiver-decisions.md).
+
+## Legacy compatibility: selected-artifact acquisition and 1.x starters
+
+The following loose-file and Frontier 1.x procedures are compatibility routes,
+not the Frontier Envisioning 2.0.0 RP handover. Keep their transfer and human
+review evidence when they apply.
+
+### Legacy record and disposition
 
 When building a new record from loose files, copy the
 [manifest template](intake.template.json) to `docs\intake\records\<intake-id>\intake.json`.
@@ -30,7 +146,7 @@ file retrieval, missing content, or a failed download. Do not manufacture an
 empty successful acquisition or silently substitute an `ask` answer, HTML
 summary, pointer or AI-generated summary for original files.
 
-## Contract
+### Legacy contract
 
 The strict [JSON Schema](intake.schema.json) rejects unknown fields and malformed
 IDs, SHA-256 values and dates. Semantic checks add:
@@ -58,7 +174,7 @@ IDs, SHA-256 values and dates. Semantic checks add:
   `reference`. It is **evidence, not authenticated identity or authorization**;
   actual reviewers and repository controls remain responsible for approval.
 
-### Artifact roles and applicability
+#### Artifact roles and applicability
 
 | Role | Rule |
 |---|---|
@@ -76,10 +192,10 @@ cannot determine whether a claimed N/A is substantively justified; reviewers
 must assess it. Every provided file has source, baseline and transformation
 objects; missing/N/A declarations have those fields set to `null`.
 
-## Safe local workflow
+### Legacy safe local workflow
 
 Use these steps for intake from selected loose files. For a native Frontier
-starter ZIP with a supplied v1 record, use the [handoff procedure](#frontier-export-handoff)
+starter ZIP with a supplied v1 record, use the [compatibility procedure](#legacy-frontier-1x-starter-compatibility)
 instead. The same transfer and human review requirements apply to both routes.
 
 1. Confirm intended source/user/tenant, selected files and destination policy
@@ -124,7 +240,7 @@ absolute/UNC paths or alternate data streams. Hashing reads ordinary files only:
 16 MiB per artifact, 64 MiB total per validation; manifests are limited to 1 MiB.
 Larger files are a reported limitation, not silently skipped.
 
-### Offline versus original-byte verification
+#### Offline versus original-byte verification
 
 Ordinary CI validates committed baseline bytes and the **recorded** source
 evidence. It does not need excluded staging or tenant access. Untransformed
@@ -137,7 +253,7 @@ Malformed input, missing files, digest mismatches and subprocess failures return
 nonzero with errors. No command installs packages, signs in, contacts M365 or
 downloads a fallback.
 
-## Frontier export handoff
+### Legacy Frontier 1.x starter compatibility
 
 Frontier Envisioning's native starter ZIP is a distribution, not an intake
 artifact. For an approved handoff, retain the exact delivered ZIP for hashing
@@ -156,11 +272,11 @@ Add `--source-root <approved-originals-root>` only when approved original
 bytes are available to verify. Hash the exact ZIP locally and compare with the
 producer's reported SHA-256. Record mismatches and missing provenance without
 claiming verification. Fill the
-[compatibility receipt](../templates/evidence.md#frontier-compatibility-receipt)
+[compatibility receipt](../templates/evidence.md#legacy-frontier-1x-compatibility-receipt)
 with the actual receiver result; the producer's export result is not a
 receiver result. Keep human decisions on transfer and disposition separate.
 
-## Baseline history
+### Legacy baseline history
 
 Once accepted, preserve the record and its artifact bytes. An update creates a
 new intake ID and directory with `supersedes` identifying the prior accepted
@@ -172,47 +288,3 @@ The [synthetic fixtures](../../tests/fixtures/intake/) exercise all three
 dispositions. They contain no live source content, tenant evidence or real
 approval. Unit tests mutate those fixtures for missing approvals/design,
 blocking decisions, transfer denial, redaction, path safety and hash failures.
-
-## Requirements Package receiver (M1)
-
-The M1 route is separate from the legacy 1.x intake above. It receives an
-unchanged published Requirements Package revision as ordinary files:
-
-```text
-docs/intake/records/RP-YYYY-nnn/rN/
-  package.json
-  package.md
-  receipt.json
-  attachments/
-```
-
-Validate it against the authoritative protected-branch tree:
-
-```text
-python -m tools.intake requirements-package docs/intake/records/RP-YYYY-nnn/rN --base-ref <commit-or-ref>
-```
-
-`--base-ref` is required. Do not substitute the current working tree. The
-command validates the locked v2.0.0 schema, exact Markdown projection and
-external receipt, inventories, references, supersession, one-PRIMARY coverage,
-sign-off binding, attachment safety and immutability of base-tree revisions.
-Outputs use the fixed `RP_*` failure categories or a canonical coverage report.
-
-An eligible later revision is added beside an earlier revision; merged
-revisions are never edited, deleted or moved. A ZIP, TAR, 7z or other archive
-is not an intake route and is never unpacked. HTML is accepted only as passive
-`mockup` data and is never rendered or executed.
-
-To check a Capability Baseline compatibility fixture without accepting or
-persisting it:
-
-```text
-python -m tools.intake capability-baseline <baseline.json> --package <record>/package.json
-```
-
-This M1 command returns `CB_SCHEMA`, `CB_REFERENCE`, `CB_CASE_COLLISION` or
-`CB_EVIDENCE` on incompatibility. Successful validation does not emit a
-baseline, create an engineering record or authorize a gate. Contract hashes and
-source authority are recorded in
-[`schemas.lock.json`](schemas/schemas.lock.json); decisions and consequences
-are recorded in [ADR-0001](../adr/0001-m1-receiver-decisions.md).
