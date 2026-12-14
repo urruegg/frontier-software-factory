@@ -198,6 +198,40 @@ class RequirementsIntakeTests(unittest.TestCase):
         self.write_json("receipt.json", receipt)
         self.assert_category("RP_RECEIPT")
 
+    def test_receipt_export_id_must_be_lowercase_identity(self):
+        receipt = json.loads((self.record / "receipt.json").read_text(encoding="utf-8"))
+        for invalid in ("Caldova-export", "1-caldova", "caldova_export", ""):
+            with self.subTest(invalid=invalid):
+                receipt["export_id"] = invalid
+                self.write_json("receipt.json", receipt)
+                self.assert_category("RP_RECEIPT")
+
+    def test_receipt_created_at_must_be_semantic_rfc3339(self):
+        receipt = json.loads((self.record / "receipt.json").read_text(encoding="utf-8"))
+        for invalid in (
+            "2026-02-30T12:00:00Z",
+            "2026-01-01 12:00:00Z",
+            "2026-01-01T12:00:00",
+            "2026-01-01T12:00:00+24:00",
+        ):
+            with self.subTest(invalid=invalid):
+                receipt["created_at"] = invalid
+                self.write_json("receipt.json", receipt)
+                self.assert_category("RP_RECEIPT")
+
+    def test_record_path_must_match_package_rp_id_and_revision(self):
+        wrong = self.record.parent / "r2"
+        shutil.copytree(self.record, wrong)
+        with self.assertRaises(requirements_intake.RequirementsIntakeError) as raised:
+            requirements_intake.validate_record(self.root, wrong, "HEAD")
+        self.assertEqual(raised.exception.category, "RP_REFERENCE")
+
+        outside_layout = self.root / "temporary-record"
+        shutil.copytree(self.record, outside_layout)
+        with self.assertRaises(requirements_intake.RequirementsIntakeError) as raised:
+            requirements_intake.validate_record(self.root, outside_layout, "HEAD")
+        self.assertEqual(raised.exception.category, "RP_REFERENCE")
+
     def test_attachment_hash_mismatch_is_rejected(self):
         (self.record / "attachments" / "service-review.html").write_text(
             "<section>changed</section>\n", encoding="utf-8"
@@ -546,6 +580,13 @@ class CapabilityBaselineTests(unittest.TestCase):
         duplicate = copy.deepcopy(self.package["work_packages"][0])
         duplicate["id"] = "wp-cal-1"
         self.package["work_packages"].append(duplicate)
+        self.write_package(self.package)
+        self.assert_category("CB_CASE_COLLISION")
+
+    def test_subsystem_case_collision_is_rejected(self):
+        duplicate = copy.deepcopy(self.package["subsystems"][0])
+        duplicate["id"] = duplicate["id"].upper()
+        self.package["subsystems"].append(duplicate)
         self.write_package(self.package)
         self.assert_category("CB_CASE_COLLISION")
 

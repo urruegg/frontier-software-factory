@@ -7,6 +7,22 @@
 
 ## Implemented interfaces
 
+## Durable Task 1-8 commit evidence
+
+| Task | Durable implementation evidence |
+| --- | --- |
+| 1 | [`67d64d1`][task-1] and policy fixes through [`54038f7`][task-1-fix] |
+| 2 | [`b95ec3a`][task-2] and schema fixes through [`e2a06fd`][task-2-fix] |
+| 3 | [`71a4c62`][task-3] and [`75b3bc9`][task-3-fix] |
+| 4 | [`b6afe34`][task-4] and [`f7a55a1`][task-4-fix] |
+| 5 | [`5d6ae4c`][task-5] and safety fix [`99f9877`][task-5-fix] |
+| 6 | [`9328394`][task-6] |
+| 7 | [`64059b2`][task-7] |
+| 8 | [`fe66174`][task-8] and [`61fe2ec`][task-8-fix] |
+
+These commit identifiers, rather than ignored SDD session reports, are the
+durable Task 1-8 evidence for this branch.
+
 Tasks 1-6 implemented:
 
 ```text
@@ -157,3 +173,18 @@ Task 8 caller prohibited subagent dispatch, so no independent reviewer was run
 and this evidence is not review or human approval. [RELEASING.md](../../RELEASING.md)
 contains the maintainer checklist and drafts, with separate verification
 required after each actual action.
+
+[task-1]: https://github.com/urruegg/frontier-software-factory/commit/67d64d1
+[task-1-fix]: https://github.com/urruegg/frontier-software-factory/commit/54038f7
+[task-2]: https://github.com/urruegg/frontier-software-factory/commit/b95ec3a
+[task-2-fix]: https://github.com/urruegg/frontier-software-factory/commit/e2a06fd
+[task-3]: https://github.com/urruegg/frontier-software-factory/commit/71a4c62
+[task-3-fix]: https://github.com/urruegg/frontier-software-factory/commit/75b3bc9
+[task-4]: https://github.com/urruegg/frontier-software-factory/commit/b6afe34
+[task-4-fix]: https://github.com/urruegg/frontier-software-factory/commit/f7a55a1
+[task-5]: https://github.com/urruegg/frontier-software-factory/commit/5d6ae4c
+[task-5-fix]: https://github.com/urruegg/frontier-software-factory/commit/99f9877
+[task-6]: https://github.com/urruegg/frontier-software-factory/commit/9328394
+[task-7]: https://github.com/urruegg/frontier-software-factory/commit/64059b2
+[task-8]: https://github.com/urruegg/frontier-software-factory/commit/fe66174
+[task-8-fix]: https://github.com/urruegg/frontier-software-factory/commit/61fe2ec

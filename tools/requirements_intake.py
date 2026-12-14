@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from datetime import datetime
 from html.parser import HTMLParser
 import json
 import os
@@ -337,12 +338,19 @@ def _receipt(package, package_raw, markdown_raw, record):
         "rp_id": package["rp_id"], "revision": package["revision"]
     }:
         _fail("RP_RECEIPT", "receipt package revision does not match package.json")
-    if not isinstance(receipt.get("export_id"), str) or not receipt["export_id"]:
+    if (
+        not isinstance(receipt.get("export_id"), str)
+        or not re.fullmatch(r"[a-z][a-z0-9-]*", receipt["export_id"])
+    ):
         _fail("RP_RECEIPT", "receipt export_id is invalid")
     created = receipt.get("created_at")
     if not isinstance(created, str) or not re.fullmatch(
         r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})", created
     ):
+        _fail("RP_RECEIPT", "receipt created_at is invalid")
+    try:
+        datetime.fromisoformat(created.replace("Z", "+00:00"))
+    except ValueError:
         _fail("RP_RECEIPT", "receipt created_at is invalid")
     for field in ("material_inventory", "output_inventory"):
         rows = receipt.get(field)
@@ -886,14 +894,31 @@ def validate_record(root: Path, record: Path, base_ref: str) -> dict:
     ):
         _fail("RP_REFERENCE", "base_ref is mandatory")
     try:
-        record.relative_to(root)
+        relative_record = record.relative_to(root)
     except ValueError:
-        _fail("RP_ATTACHMENT", "record is outside the repository root")
+        _fail("RP_REFERENCE", "record path is outside the intake records hierarchy")
+    if (
+        len(relative_record.parts) != 5
+        or relative_record.parts[:3] != ("docs", "intake", "records")
+        or not re.fullmatch(r"RP-[0-9]{4}-[0-9]{3}", relative_record.parts[3])
+        or not re.fullmatch(r"r[1-9][0-9]*", relative_record.parts[4])
+    ):
+        _fail("RP_REFERENCE", "record path must be docs/intake/records/<rp_id>/r<revision>")
     check_immutable_records(root, base_ref, record)
 
     package, package_raw = _load_json(record, "package.json", "RP_SCHEMA")
     package_schema = _schema(root, PACKAGE_IDENTITY)
     _schema_errors(package, package_schema)
+    expected_record = (
+        Path("docs") / "intake" / "records"
+        / package["rp_id"] / f"r{package['revision']}"
+    )
+    try:
+        actual_record = record.relative_to(root)
+    except ValueError:
+        _fail("RP_REFERENCE", "record path does not match the RP identity and revision")
+    if actual_record != expected_record:
+        _fail("RP_REFERENCE", "record path does not match the RP identity and revision")
     profile_schema = _schema(root, PROFILE_IDENTITY)
     profile = _profile(package, profile_schema)
     _schema_errors(profile, profile_schema)

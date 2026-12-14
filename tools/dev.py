@@ -184,6 +184,7 @@ def check_agent_models(root):
 
 def check_intakes(root):
     from tools.intake import IntakeError, validate_manifest
+    from tools.requirements_intake import RequirementsIntakeError, validate_record
 
     records = Path(root) / "docs" / "intake" / "records"
     if not records.exists():
@@ -197,6 +198,23 @@ def check_intakes(root):
             break
         if not folder.is_dir() or folder.is_symlink() or _is_junction(folder):
             errors.append(f"unexpected entry in intake records: {folder.name}")
+            continue
+        if re.fullmatch(r"RP-[0-9]{4}-[0-9]{3}", folder.name):
+            for entry in sorted(folder.iterdir()):
+                if (
+                    not entry.is_dir()
+                    or entry.is_symlink()
+                    or _is_junction(entry)
+                    or not re.fullmatch(r"r[1-9][0-9]*", entry.name)
+                ):
+                    errors.append(f"unexpected RP entry: {entry.relative_to(root)}")
+                    continue
+                try:
+                    validate_record(root, entry, "HEAD")
+                except RequirementsIntakeError as error:
+                    errors.append(
+                        f"{entry.relative_to(root)}: {error.category}: {error.detail}"
+                    )
             continue
         manifest = folder / "intake.json"
         try:

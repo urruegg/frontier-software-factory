@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from tools import dev
+from tools import requirements_intake
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -160,6 +161,37 @@ class DevTests(unittest.TestCase):
         data["intake_id"] = "wrong-directory"
         (record / "intake.json").write_text(json.dumps(data), encoding="utf-8")
         self.assertTrue(any("record directory" in error for error in dev.check_intakes(self.root)))
+
+    def test_rp_roots_validate_every_revision_with_receiver(self):
+        records = self.root / "docs" / "intake" / "records"
+        rp_root = records / "RP-2026-001"
+        (rp_root / "r2").mkdir(parents=True)
+        (rp_root / "r1").mkdir()
+        with mock.patch(
+            "tools.requirements_intake.validate_record", return_value={}
+        ) as validate:
+            self.assertEqual(dev.check_intakes(self.root), [])
+        self.assertEqual(
+            validate.call_args_list,
+            [
+                mock.call(self.root, rp_root / "r1", "HEAD"),
+                mock.call(self.root, rp_root / "r2", "HEAD"),
+            ],
+        )
+
+    def test_rp_root_rejects_non_revision_entries_and_reports_receiver_errors(self):
+        rp_root = self.root / "docs" / "intake" / "records" / "RP-2026-001"
+        (rp_root / "other").mkdir(parents=True)
+        (rp_root / "r1").mkdir()
+        with mock.patch(
+            "tools.requirements_intake.validate_record",
+            side_effect=requirements_intake.RequirementsIntakeError(
+                "RP_SCHEMA", "invalid package"
+            ),
+        ):
+            errors = dev.check_intakes(self.root)
+        self.assertTrue(any("unexpected RP entry" in error for error in errors), errors)
+        self.assertTrue(any("invalid package" in error for error in errors), errors)
 
     def test_required_schema_contracts_and_lock_are_checked(self):
         for relative in (
