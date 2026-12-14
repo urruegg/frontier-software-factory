@@ -47,6 +47,24 @@ These are offline checks. They do not authenticate, install dependencies, retrie
 tenant data or prove live MCP activation. See
 [verification boundaries](docs/engineering/verification.md).
 
+## M1 Requirements Package receiver
+
+The repository can validate one published Frontier Envisioning 2.0.0
+Requirements Package revision without changing its bytes:
+
+```text
+python -m tools.intake requirements-package docs/intake/records/RP-YYYY-nnn/rN --base-ref <commit-or-ref>
+python -m tools.intake capability-baseline <baseline.json> --package <record>/package.json
+```
+
+`--base-ref` is mandatory and names the protected-branch tree authoritative for
+prior RP revisions. Supply ordinary selected files, not ZIP/TAR or other
+archives. The first command produces a deterministic coverage report; the
+second is validation-only and does not persist or emit a Capability Baseline.
+See the [intake contract](docs/intake/README.md), the
+[M1 ADR](docs/adr/0001-m1-receiver-decisions.md) and
+[release preparation](RELEASING.md).
+
 ## Repository map
 
 | Area | Responsibility |

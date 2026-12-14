@@ -276,8 +276,9 @@ class FactoryCustomizationTests(unittest.TestCase):
         for role, tools in expected_tools.items():
             with self.subTest(role=role):
                 data = self.metadata(f".github/agents/{role}.agent.md")
-                self.assertEqual(set(data), {"name", "description", "tools"})
+                self.assertEqual(set(data), {"name", "description", "tools", "model"})
                 self.assertEqual(data["tools"], tools)
+                self.assertEqual(data["model"], "mai-code-2")
 
     def test_factory_skill_has_valid_required_metadata(self):
         data = self.metadata(".github/skills/factory-dev-loop/SKILL.md")

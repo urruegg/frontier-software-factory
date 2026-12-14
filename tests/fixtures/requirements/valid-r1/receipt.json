@@ -1,0 +1,50 @@
+{
+  "schema": "frontier-requirements-export-receipt/1.0",
+  "export_id": "sf2-p1-caldova",
+  "created_at": "2026-12-11T12:00:00Z",
+  "package_revision": {
+    "rp_id": "RP-2026-001",
+    "revision": 1
+  },
+  "material_inventory": [
+    {
+      "path": "attachments/service-review.html",
+      "role": "mockup",
+      "classification": "synthetic",
+      "sha256": "247c558bef541301209bade052c6fa47177f227e59a84e2bba6438c1f206581e",
+      "bytes": 64,
+      "mode": "0644"
+    }
+  ],
+  "output_inventory": [
+    {
+      "path": "attachments/service-review.html",
+      "role": "mockup",
+      "classification": "synthetic",
+      "sha256": "247c558bef541301209bade052c6fa47177f227e59a84e2bba6438c1f206581e",
+      "bytes": 64,
+      "mode": "0644"
+    },
+    {
+      "path": "requirements-package.json",
+      "role": "other",
+      "classification": "generated",
+      "sha256": "fc4187a09af9f333b02363824c72732921f2c28bba23af98fbfe25a23e68978a",
+      "bytes": 2414,
+      "mode": "0644"
+    },
+    {
+      "path": "requirements-package.md",
+      "role": "other",
+      "classification": "generated",
+      "sha256": "66d90f3f9ecb91e98cbfa5c09271e4cb93445bfc278649aaf3377361067a4da1",
+      "bytes": 2651,
+      "mode": "0644"
+    }
+  ],
+  "output_manifest_sha256": "dde85e60e79c1b504bc8b98d308ea9d2aa98644181daa6c2c8cdd0f31e2023dd",
+  "status": "export-only",
+  "export_validation": "passed",
+  "receiver_validation": "not-performed",
+  "delivery": "not-recorded"
+}

@@ -172,3 +172,47 @@ The [synthetic fixtures](../../tests/fixtures/intake/) exercise all three
 dispositions. They contain no live source content, tenant evidence or real
 approval. Unit tests mutate those fixtures for missing approvals/design,
 blocking decisions, transfer denial, redaction, path safety and hash failures.
+
+## Requirements Package receiver (M1)
+
+The M1 route is separate from the legacy 1.x intake above. It receives an
+unchanged published Requirements Package revision as ordinary files:
+
+```text
+docs/intake/records/RP-YYYY-nnn/rN/
+  package.json
+  package.md
+  receipt.json
+  attachments/
+```
+
+Validate it against the authoritative protected-branch tree:
+
+```text
+python -m tools.intake requirements-package docs/intake/records/RP-YYYY-nnn/rN --base-ref <commit-or-ref>
+```
+
+`--base-ref` is required. Do not substitute the current working tree. The
+command validates the locked v2.0.0 schema, exact Markdown projection and
+external receipt, inventories, references, supersession, one-PRIMARY coverage,
+sign-off binding, attachment safety and immutability of base-tree revisions.
+Outputs use the fixed `RP_*` failure categories or a canonical coverage report.
+
+An eligible later revision is added beside an earlier revision; merged
+revisions are never edited, deleted or moved. A ZIP, TAR, 7z or other archive
+is not an intake route and is never unpacked. HTML is accepted only as passive
+`mockup` data and is never rendered or executed.
+
+To check a Capability Baseline compatibility fixture without accepting or
+persisting it:
+
+```text
+python -m tools.intake capability-baseline <baseline.json> --package <record>/package.json
+```
+
+This M1 command returns `CB_SCHEMA`, `CB_REFERENCE`, `CB_CASE_COLLISION` or
+`CB_EVIDENCE` on incompatibility. Successful validation does not emit a
+baseline, create an engineering record or authorize a gate. Contract hashes and
+source authority are recorded in
+[`schemas.lock.json`](schemas/schemas.lock.json); decisions and consequences
+are recorded in [ADR-0001](../adr/0001-m1-receiver-decisions.md).

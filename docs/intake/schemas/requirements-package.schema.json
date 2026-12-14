@@ -1,0 +1,593 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "frontier-requirements-package/1.0",
+  "title": "Frontier Requirements Package",
+  "description": "Strict Software Factory 2.0 Requirements Package contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "rp_id",
+    "revision",
+    "supersedes",
+    "domain",
+    "handover_scope",
+    "naming_profile",
+    "features",
+    "acceptance",
+    "subsystems",
+    "work_packages",
+    "material_inventory"
+  ],
+  "properties": {
+    "schema": {
+      "const": "frontier-requirements-package/1.0"
+    },
+    "rp_id": {
+      "type": "string",
+      "pattern": "^RP-[0-9]{4}-[0-9]{3}$"
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "supersedes": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rp_id",
+            "revision"
+          ],
+          "properties": {
+            "rp_id": {
+              "type": "string",
+              "pattern": "^RP-[0-9]{4}-[0-9]{3}$"
+            },
+            "revision": {
+              "type": "integer"
+            }
+          }
+        }
+      ]
+    },
+    "domain": {
+      "$ref": "#/$defs/reference"
+    },
+    "handover_scope": {
+      "$ref": "#/$defs/text"
+    },
+    "naming_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile_id",
+        "revision"
+      ],
+      "properties": {
+        "profile_id": {
+          "$ref": "#/$defs/identity"
+        },
+        "revision": {
+          "type": "integer"
+        }
+      }
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "source",
+          "source_version",
+          "domain"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/authoredId"
+          },
+          "source": {
+            "$ref": "#/$defs/text"
+          },
+          "source_version": {
+            "$ref": "#/$defs/text"
+          },
+          "domain": {
+            "$ref": "#/$defs/reference"
+          },
+          "initiative": {
+            "$ref": "#/$defs/qualifiedReference"
+          }
+        }
+      }
+    },
+    "acceptance": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "source",
+          "source_version",
+          "feature"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/authoredId"
+          },
+          "source": {
+            "$ref": "#/$defs/text"
+          },
+          "source_version": {
+            "$ref": "#/$defs/text"
+          },
+          "feature": {
+            "$ref": "#/$defs/qualifiedReference"
+          },
+          "applicability": {
+            "enum": [
+              "selected",
+              "excluded"
+            ]
+          }
+        }
+      }
+    },
+    "work_packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "source",
+          "source_version",
+          "subsystem",
+          "coverage"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/authoredId"
+          },
+          "source": {
+            "$ref": "#/$defs/text"
+          },
+          "source_version": {
+            "$ref": "#/$defs/text"
+          },
+          "subsystem": {
+            "$ref": "#/$defs/qualifiedReference"
+          },
+          "coverage": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "acceptance",
+                "role"
+              ],
+              "properties": {
+                "acceptance": {
+                  "$ref": "#/$defs/qualifiedReference"
+                },
+                "role": {
+                  "enum": [
+                    "PRIMARY",
+                    "CONTRIBUTOR",
+                    "REFERENCE"
+                  ]
+                }
+              }
+            }
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/qualifiedReference"
+            }
+          },
+          "supersedes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/qualifiedReference"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "initiatives": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/reference"
+      }
+    },
+    "subsystems": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/reference"
+      }
+    },
+    "split_links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "target",
+          "direction",
+          "reason"
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/$defs/typedQualifiedReference"
+          },
+          "target": {
+            "$ref": "#/$defs/typedQualifiedReference"
+          },
+          "direction": {
+            "enum": [
+              "source-to-target",
+              "target-to-source"
+            ]
+          },
+          "reason": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "readiness": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/readinessItem"
+      }
+    },
+    "material_inventory": {
+      "type": "array",
+      "maxItems": 4094,
+      "items": {
+        "$ref": "#/$defs/inventory"
+      }
+    },
+    "business_signoff": {
+      "$ref": "#/$defs/signoff"
+    }
+  },
+  "$defs": {
+    "identity": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "authoredId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "source",
+        "source_version"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/authoredId"
+        },
+        "source": {
+          "$ref": "#/$defs/text"
+        },
+        "source_version": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "qualifiedReference": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/reference"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "source",
+            "source_version",
+            "rp_id",
+            "rp_revision"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/authoredId"
+            },
+            "source": {
+              "$ref": "#/$defs/text"
+            },
+            "source_version": {
+              "$ref": "#/$defs/text"
+            },
+            "rp_id": {
+              "type": "string",
+              "pattern": "^RP-[0-9]{4}-[0-9]{3}$"
+            },
+            "rp_revision": {
+              "type": "integer"
+            }
+          }
+        }
+      ]
+    },
+    "typedQualifiedReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "reference"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "feature",
+            "acceptance",
+            "work-package",
+            "subsystem",
+            "initiative"
+          ]
+        },
+        "reference": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "source",
+            "source_version",
+            "rp_id",
+            "rp_revision"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/authoredId"
+            },
+            "source": {
+              "$ref": "#/$defs/text"
+            },
+            "source_version": {
+              "$ref": "#/$defs/text"
+            },
+            "rp_id": {
+              "type": "string",
+              "pattern": "^RP-[0-9]{4}-[0-9]{3}$"
+            },
+            "rp_revision": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "role",
+        "classification",
+        "sha256",
+        "bytes",
+        "mode"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/text"
+        },
+        "role": {
+          "enum": [
+            "prd",
+            "design",
+            "decision",
+            "readiness",
+            "identity",
+            "blueprint",
+            "value",
+            "mockup",
+            "other"
+          ]
+        },
+        "classification": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer"
+        },
+        "mode": {
+          "const": "0644"
+        }
+      }
+    },
+    "readinessItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "applicability",
+        "role",
+        "gap",
+        "evidence"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "integration-truth",
+            "dev-per-tech-stack",
+            "service-doubles",
+            "synthetic-data",
+            "ci-duration",
+            "preview-affordability"
+          ]
+        },
+        "applicability": {
+          "enum": [
+            "applicable",
+            "not-applicable",
+            "to-confirm"
+          ]
+        },
+        "role": {
+          "$ref": "#/$defs/text"
+        },
+        "gap": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence": {
+          "$ref": "#/$defs/text"
+        },
+        "mockup": {
+          "$ref": "#/$defs/mockupMapping"
+        }
+      }
+    },
+    "mockupMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "element_id",
+        "acceptance"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/text"
+        },
+        "element_id": {
+          "$ref": "#/$defs/text"
+        },
+        "acceptance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "source",
+            "source_version",
+            "rp_id",
+            "rp_revision"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/authoredId"
+            },
+            "source": {
+              "$ref": "#/$defs/text"
+            },
+            "source_version": {
+              "$ref": "#/$defs/text"
+            },
+            "rp_id": {
+              "type": "string",
+              "pattern": "^RP-[0-9]{4}-[0-9]{3}$"
+            },
+            "rp_revision": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "signoff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "date",
+        "disposition",
+        "evidence",
+        "rp_id",
+        "rp_revision",
+        "scope",
+        "material_inventory_sha256"
+      ],
+      "if": {
+        "properties": {
+          "disposition": {
+            "const": "approved"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "readiness_sha256"
+        ]
+      },
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/text"
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "disposition": {
+          "enum": [
+            "approved",
+            "rejected"
+          ]
+        },
+        "evidence": {
+          "$ref": "#/$defs/text"
+        },
+        "rp_id": {
+          "type": "string",
+          "pattern": "^RP-[0-9]{4}-[0-9]{3}$"
+        },
+        "rp_revision": {
+          "type": "integer"
+        },
+        "scope": {
+          "$ref": "#/$defs/text"
+        },
+        "material_inventory_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "readiness_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

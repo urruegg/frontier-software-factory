@@ -1,13 +1,16 @@
 import shutil
 import json
+import stat
 import subprocess
 import sys
 import unittest
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from tools import dev
+from tools import requirements_intake
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,6 +62,59 @@ class DevTests(unittest.TestCase):
         (self.root / "README.md").write_text("[outside](../outside.md)\n", encoding="utf-8")
         self.assertTrue(any("outside repository" in error for error in dev.check_links(self.root)))
 
+    def test_python_311_fallback_detects_reparse_point(self):
+        result = SimpleNamespace(
+            st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT,
+        )
+        with (
+            mock.patch.object(Path, "is_junction", None, create=True),
+            mock.patch.object(dev.os, "lstat", return_value=result),
+        ):
+            self.assertTrue(dev._is_junction(Path("reparse-point")))
+
+    def test_agent_model_pin_rejects_missing_or_wrong_model(self):
+        agents = self.root / ".github" / "agents"
+        agents.mkdir(parents=True)
+        profile = agents / "example.agent.md"
+        for content, diagnostic in (
+            ("---\nname: Example\n---\nmodel: mai-code-2\n", "model"),
+            ("---\nname: Example\nmodel: gpt-6-sol\n---\n", "model"),
+            (
+                "---\nname: Example\n"
+                'model: "mai-code-2"\nmodel: "mai-code-2"\n---\n',
+                "model",
+            ),
+            ('---\nname: Example\n---\nmodel: "mai-code-2"\n', "model"),
+            ('name: Example\nmodel: "mai-code-2"\n---\n', "opening"),
+            ('---\nname: Example\nmodel: "mai-code-2"\n', "closing"),
+        ):
+            profile.write_text(content, encoding="utf-8")
+            errors = dev.check_agent_models(self.root)
+            self.assertTrue(
+                any(
+                    str(profile.relative_to(self.root)) in error
+                    and diagnostic in error.lower()
+                    for error in errors
+                ),
+                errors,
+            )
+        profile.write_text(
+            '---\nname: Example\nmodel: "mai-code-2"\n---\n', encoding="utf-8"
+        )
+        self.assertEqual(dev.check_agent_models(self.root), [])
+
+    def test_agent_model_pin_allows_body_horizontal_rule(self):
+        agents = self.root / ".github" / "agents"
+        agents.mkdir(parents=True)
+        profile = agents / "example.agent.md"
+        profile.write_text(
+            '---\nname: Example\nmodel: "mai-code-2"\n---\n'
+            "\nIntroductory text.\n\n---\n\nMore text.\n",
+            encoding="utf-8",
+        )
+
+        self.assertEqual(dev.check_agent_models(self.root), [])
+
     def test_subprocess_uses_current_python_and_propagates_failure(self):
         with mock.patch.object(dev.subprocess, "run") as run:
             run.return_value.returncode = 7
@@ -78,7 +134,9 @@ class DevTests(unittest.TestCase):
         with (
             mock.patch.object(dev, "check_structure", return_value=[]),
             mock.patch.object(dev, "check_links", return_value=[]),
+            mock.patch.object(dev, "check_agent_models", return_value=[]),
             mock.patch.object(dev, "check_intakes", return_value=[]),
+            mock.patch.object(dev, "check_schema_lock", return_value=[]),
             mock.patch.object(dev, "run_module", return_value=[]) as run,
         ):
             self.assertEqual(dev.check(self.root), [])
@@ -103,6 +161,51 @@ class DevTests(unittest.TestCase):
         data["intake_id"] = "wrong-directory"
         (record / "intake.json").write_text(json.dumps(data), encoding="utf-8")
         self.assertTrue(any("record directory" in error for error in dev.check_intakes(self.root)))
+
+    def test_rp_roots_validate_every_revision_with_receiver(self):
+        records = self.root / "docs" / "intake" / "records"
+        rp_root = records / "RP-2026-001"
+        (rp_root / "r2").mkdir(parents=True)
+        (rp_root / "r1").mkdir()
+        with mock.patch(
+            "tools.requirements_intake.validate_record", return_value={}
+        ) as validate:
+            self.assertEqual(dev.check_intakes(self.root), [])
+        self.assertEqual(
+            validate.call_args_list,
+            [
+                mock.call(self.root, rp_root / "r1", "HEAD"),
+                mock.call(self.root, rp_root / "r2", "HEAD"),
+            ],
+        )
+
+    def test_rp_root_rejects_non_revision_entries_and_reports_receiver_errors(self):
+        rp_root = self.root / "docs" / "intake" / "records" / "RP-2026-001"
+        (rp_root / "other").mkdir(parents=True)
+        (rp_root / "r1").mkdir()
+        with mock.patch(
+            "tools.requirements_intake.validate_record",
+            side_effect=requirements_intake.RequirementsIntakeError(
+                "RP_SCHEMA", "invalid package"
+            ),
+        ):
+            errors = dev.check_intakes(self.root)
+        self.assertTrue(any("unexpected RP entry" in error for error in errors), errors)
+        self.assertTrue(any("invalid package" in error for error in errors), errors)
+
+    def test_required_schema_contracts_and_lock_are_checked(self):
+        for relative in (
+            "docs/intake/schemas/requirements-package.schema.json",
+            "docs/intake/schemas/naming-profile.schema.json",
+            "docs/intake/schemas/capability-baseline.schema.json",
+            "docs/intake/schemas/schemas.lock.json",
+            "tools/schema_contracts.py",
+            "tests/test_schema_contracts.py",
+        ):
+            self.assertIn(relative, dev.REQUIRED_FILES)
+        with mock.patch("tools.schema_contracts.check_lock", return_value=["schema failure"]) as check:
+            self.assertEqual(dev.check_schema_lock(self.root), ["schema failure"])
+        check.assert_called_once_with(self.root)
 
     def test_unknown_command_fails(self):
         with self.assertRaises(SystemExit) as failure:

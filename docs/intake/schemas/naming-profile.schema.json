@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Frontier naming profile (frontier-naming-profile/1.0)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "profile_id",
+    "revision",
+    "profile_language",
+    "display_name_terms",
+    "phases",
+    "roles",
+    "environments",
+    "terminology"
+  ],
+  "properties": {
+    "schema": {
+      "const": "frontier-naming-profile/1.0"
+    },
+    "profile_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "profile_language": {
+      "const": "en"
+    },
+    "display_name_terms": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "domain",
+        "subsystem",
+        "tech_stack",
+        "feature",
+        "work_package",
+        "requirements_package",
+        "capability_baseline",
+        "coding_agent",
+        "checker"
+      ],
+      "properties": {
+        "domain": {"const": "Domain"},
+        "subsystem": {"const": "Subsystem"},
+        "tech_stack": {"const": "Tech Stack"},
+        "feature": {"const": "Feature"},
+        "work_package": {"const": "Work Package"},
+        "requirements_package": {"const": "Requirements Package"},
+        "capability_baseline": {"const": "Capability Baseline"},
+        "coding_agent": {"const": "Coding Agent"},
+        "checker": {"const": "Checker"}
+      }
+    },
+    "phases": {
+      "type": "array",
+      "minItems": 13,
+      "maxItems": 13,
+      "prefixItems": [
+        {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"const": "triage"}, "label": {"const": "Triage"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"const": "specification"}, "label": {"const": "Specification"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"const": "gate-spec"}, "label": {"const": "Gate Spec"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"const": "planning"}, "label": {"const": "Planning"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"const": "test-design"}, "label": {"const": "Test Design"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"const": "implementation"}, "label": {"const": "Implementation"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"const": "review"}, "label": {"const": "Review"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"const": "integration"}, "label": {"const": "Integration"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"const": "sit"}, "label": {"const": "SIT"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"const": "acceptance"}, "label": {"const": "Acceptance"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"const": "gate-go-live"}, "label": {"const": "Gate Go-Live"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"const": "release"}, "label": {"const": "Release"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"const": "operate-learn"}, "label": {"const": "Operate & Learn"}}}
+      ],
+      "items": false
+    },
+    "roles": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "prefixItems": [
+        {"type": "object", "additionalProperties": false, "required": ["id", "label", "kind"], "properties": {"id": {"const": "coding-agent"}, "label": {"const": "Coding Agent"}, "kind": {"const": "coding-agent"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label", "kind"], "properties": {"id": {"const": "checker"}, "label": {"const": "Checker"}, "kind": {"const": "checker"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label", "kind"], "properties": {"id": {"const": "persona"}, "label": {"const": "Persona"}, "kind": {"const": "persona"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "label", "kind"], "properties": {"id": {"const": "human-decision"}, "label": {"const": "Human decision"}, "kind": {"const": "human-decision"}}}
+      ],
+      "items": false
+    },
+    "environments": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "prefixItems": [
+        {"type": "object", "additionalProperties": false, "required": ["name", "postfix", "production"], "properties": {"name": {"const": "DEV"}, "postfix": {"const": "DEV"}, "production": {"const": false}}},
+        {"type": "object", "additionalProperties": false, "required": ["name", "postfix", "production"], "properties": {"name": {"const": "TEST"}, "postfix": {"const": "TEST"}, "production": {"const": false}}},
+        {"type": "object", "additionalProperties": false, "required": ["name", "postfix", "production"], "properties": {"name": {"const": "PROD"}, "postfix": {"const": "PROD"}, "production": {"const": true}}}
+      ],
+      "items": false
+    },
+    "terminology": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "prefixItems": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["preferred", "avoid", "applies_to"],
+          "properties": {
+            "preferred": {"const": "Software Factory"},
+            "avoid": {
+              "const": ["Agent Factory", "factory floor", "production line", "assembly line"]
+            },
+            "applies_to": {"const": "generated-text"}
+          }
+        }
+      ],
+      "items": false
+    }
+  }
+}
