@@ -79,6 +79,11 @@ def markdown_targets(text):
             yield unquote(target)
 
 
+def markdown_headings(text):
+    for match in re.finditer(r"(?m)^#{1,6}\s+(.+?)\s*#*\s*$", text):
+        yield match.start(), re.sub(r"\s+", " ", match.group(1)).strip()
+
+
 def heading_anchors(text):
     anchors = set()
     counts = {}
@@ -104,9 +109,13 @@ class DocumentationWikiContractTests(unittest.TestCase):
                     continue
                 text = read(path)
                 for field in METADATA:
-                    self.assertRegex(
-                        text,
-                        rf"(?mi)^(?:[-*]\s+)?\*{{0,2}}{field}\*{{0,2}}\s*:\s*\S+",
+                    patterns = (
+                        rf"(?mi)^(?:[-*]\s+)?\*{{0,2}}{re.escape(field)}\*{{0,2}}\s*:\s*\S+",
+                        rf"(?mi)^\|\s*\*{{0,2}}{re.escape(field)}\*{{0,2}}\s*"
+                        r"\|\s*[^|\n]*\S[^|\n]*\s*\|\s*$",
+                    )
+                    self.assertTrue(
+                        any(re.search(pattern, text) for pattern in patterns),
                         f"{path.name} is missing {field} metadata",
                     )
 
@@ -124,7 +133,24 @@ class DocumentationWikiContractTests(unittest.TestCase):
                     f"{page} must link to README.md",
                 )
                 if index < len(PAGES) - 1:
-                    self.assertRegex(text, r"(?mi)^Next:\s+\[[^\]]+\]\([^)]+\)")
+                    next_matches = list(
+                        re.finditer(
+                            r"(?mi)^Next:\s+\[[^\]]+\]\(([^)]+)\)\s*$",
+                            text,
+                        )
+                    )
+                    self.assertEqual(
+                        len(next_matches),
+                        1,
+                        f"{page} must have exactly one Next: link",
+                    )
+                    if next_matches:
+                        target = unquote(next_matches[0].group(1).strip().split()[0].strip("<>"))
+                        self.assertEqual(
+                            target,
+                            PAGES[index + 1],
+                            f"{page} Next: must target the next page in PAGES",
+                        )
                 else:
                     self.assertNotRegex(text, r"(?mi)^Next:")
 
@@ -149,12 +175,23 @@ class DocumentationWikiContractTests(unittest.TestCase):
         self.assertIn("docs/wiki/handover.md", text)
 
     def test_requirements_package_route_precedes_legacy_intake(self):
-        text = read(ROOT / "docs" / "intake" / "README.md").lower()
-        rp = text.find("requirements package")
-        legacy = text.find("legacy")
-        self.assertGreaterEqual(rp, 0, "intake page must document the Requirements Package route")
-        self.assertGreaterEqual(legacy, 0, "intake page must label legacy compatibility")
-        self.assertLess(rp, legacy, "Requirements Package route must precede legacy content")
+        headings = list(markdown_headings(read(ROOT / "docs" / "intake" / "README.md")))
+        rp = [position for position, title in headings if "requirements package" in title.lower()]
+        legacy = [position for position, title in headings if "legacy" in title.lower()]
+        self.assertTrue(
+            rp,
+            "intake page must have a Requirements Package route/section heading",
+        )
+        self.assertTrue(
+            legacy,
+            "intake page must have a labelled legacy compatibility heading",
+        )
+        if rp and legacy:
+            self.assertLess(
+                min(rp),
+                min(legacy),
+                "the Requirements Package route heading must precede legacy compatibility",
+            )
 
     def test_active_entry_points_use_exact_factory_heading(self):
         for path in ACTIVE_HEADINGS:
