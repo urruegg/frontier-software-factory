@@ -1,0 +1,208 @@
+import re
+import unittest
+from pathlib import Path
+from urllib.parse import unquote
+
+
+ROOT = Path(__file__).resolve().parents[1]
+WIKI = ROOT / "docs" / "wiki"
+PAGES = (
+    "README.md",
+    "overview.md",
+    "setup.md",
+    "handover.md",
+    "contracts.md",
+    "engineering.md",
+    "troubleshooting.md",
+)
+ACTIVE_READER_PAGES = (
+    ROOT / "README.md",
+    ROOT / "docs" / "README.md",
+    ROOT / "docs" / "engineering" / "onboarding.md",
+    ROOT / "docs" / "intake" / "README.md",
+)
+ACTIVE_HEADINGS = (
+    ROOT / "README.md",
+    ROOT / "docs" / "README.md",
+    ROOT / "docs" / "engineering" / "onboarding.md",
+)
+METADATA = ("Version", "Date", "Author", "Status", "Scope", "References")
+RP_CATEGORIES = (
+    "RP_SCHEMA",
+    "RP_PROJECTION",
+    "RP_RECEIPT",
+    "RP_INVENTORY",
+    "RP_REFERENCE",
+    "RP_SUPERSESSION",
+    "RP_COVERAGE",
+    "RP_SIGNOFF",
+    "RP_IMMUTABLE",
+    "RP_ATTACHMENT",
+)
+CB_CATEGORIES = (
+    "CB_SCHEMA",
+    "CB_REFERENCE",
+    "CB_CASE_COLLISION",
+    "CB_EVIDENCE",
+)
+
+
+def read(path):
+    return path.read_text(encoding="utf-8")
+
+
+def existing_wiki_pages():
+    return [WIKI / page for page in PAGES if (WIKI / page).is_file()]
+
+
+def without_legacy_sections(text):
+    kept = []
+    legacy_level = None
+    for line in text.splitlines(keepends=True):
+        heading = re.match(r"^(#{1,6})\s+(.+)$", line)
+        if heading:
+            level = len(heading.group(1))
+            if legacy_level is not None and level <= legacy_level:
+                legacy_level = None
+            if legacy_level is None and "legacy" in heading.group(2).lower():
+                legacy_level = level
+                continue
+        if legacy_level is None:
+            kept.append(line)
+    return "".join(kept)
+
+
+def markdown_targets(text):
+    for match in re.finditer(r"\[[^\]]+\]\(([^)]+)\)", text):
+        target = match.group(1).strip().split()[0].strip("<>")
+        if target and not re.match(r"^(?:https?://|mailto:)", target):
+            yield unquote(target)
+
+
+def heading_anchors(text):
+    anchors = set()
+    counts = {}
+    for heading in re.findall(r"(?m)^#{1,6}\s+(.+?)\s*$", text):
+        anchor = re.sub(r"[^\w\- ]", "", heading.strip().lower(), flags=re.UNICODE)
+        anchor = re.sub(r"\s+", "-", anchor)
+        count = counts.get(anchor, 0)
+        counts[anchor] = count + 1
+        anchors.add(anchor if count == 0 else f"{anchor}-{count}")
+    return anchors
+
+
+class DocumentationWikiContractTests(unittest.TestCase):
+    def test_exact_wiki_inventory_exists(self):
+        actual = sorted(path.name for path in WIKI.glob("*.md")) if WIKI.exists() else []
+        self.assertEqual(actual, sorted(PAGES))
+
+    def test_every_wiki_page_has_required_metadata(self):
+        for path in (WIKI / page for page in PAGES):
+            with self.subTest(page=path.name):
+                self.assertTrue(path.is_file(), f"missing wiki page: {path.name}")
+                if not path.is_file():
+                    continue
+                text = read(path)
+                for field in METADATA:
+                    self.assertRegex(
+                        text,
+                        rf"(?mi)^(?:[-*]\s+)?\*{{0,2}}{field}\*{{0,2}}\s*:\s*\S+",
+                        f"{path.name} is missing {field} metadata",
+                    )
+
+    def test_wiki_navigation_has_readme_link_and_forward_route(self):
+        for index, page in enumerate(PAGES):
+            path = WIKI / page
+            with self.subTest(page=page):
+                self.assertTrue(path.is_file(), f"missing wiki page: {page}")
+                if not path.is_file():
+                    continue
+                text = read(path)
+                targets = list(markdown_targets(text))
+                self.assertTrue(
+                    any(target.split("#", 1)[0] == "README.md" for target in targets),
+                    f"{page} must link to README.md",
+                )
+                if index < len(PAGES) - 1:
+                    self.assertRegex(text, r"(?mi)^Next:\s+\[[^\]]+\]\([^)]+\)")
+                else:
+                    self.assertNotRegex(text, r"(?mi)^Next:")
+
+    def test_wiki_local_links_and_anchors_resolve(self):
+        for source in existing_wiki_pages():
+            for target in markdown_targets(read(source)):
+                with self.subTest(source=source.name, target=target):
+                    path_part, separator, anchor = target.partition("#")
+                    destination = source if not path_part else (source.parent / path_part).resolve()
+                    self.assertTrue(destination.exists(), f"{source.name} has broken link {target}")
+                    if not separator or not destination.is_file() or destination.suffix != ".md":
+                        continue
+                    self.assertIn(
+                        anchor.lower(),
+                        heading_anchors(read(destination)),
+                        f"{source.name} has broken anchor {target}",
+                    )
+
+    def test_root_links_the_wiki_and_handover(self):
+        text = read(ROOT / "README.md")
+        self.assertIn("docs/wiki/README.md", text)
+        self.assertIn("docs/wiki/handover.md", text)
+
+    def test_requirements_package_route_precedes_legacy_intake(self):
+        text = read(ROOT / "docs" / "intake" / "README.md").lower()
+        rp = text.find("requirements package")
+        legacy = text.find("legacy")
+        self.assertGreaterEqual(rp, 0, "intake page must document the Requirements Package route")
+        self.assertGreaterEqual(legacy, 0, "intake page must label legacy compatibility")
+        self.assertLess(rp, legacy, "Requirements Package route must precede legacy content")
+
+    def test_active_entry_points_use_exact_factory_heading(self):
+        for path in ACTIVE_HEADINGS:
+            with self.subTest(path=path.relative_to(ROOT)):
+                self.assertRegex(read(path), r"(?m)^#+\s+Frontier Software Factory\s*$")
+
+    def test_active_pages_reject_old_product_name_outside_legacy_sections(self):
+        paths = list(ACTIVE_READER_PAGES) + list(existing_wiki_pages())
+        for path in paths:
+            with self.subTest(path=path.relative_to(ROOT)):
+                active = without_legacy_sections(read(path))
+                self.assertNotIn("Frontier Agent Factory", active)
+
+    def test_handover_contains_exact_filename_mapping(self):
+        path = WIKI / "handover.md"
+        self.assertTrue(path.is_file(), "missing wiki handover")
+        if not path.is_file():
+            return
+        text = read(path)
+        expected_rows = (
+            ("requirements-package.json", "package.json", "Exact bytes"),
+            ("requirements-package.md", "package.md", "Exact bytes"),
+            ("Producer's caller-named external receipt", "receipt.json", "Exact bytes"),
+            ("Each inventoried attachment", "Same relative path below `attachments/`", "Exact bytes"),
+        )
+        for producer, receiver, rule in expected_rows:
+            with self.subTest(producer=producer):
+                self.assertRegex(
+                    text,
+                    rf"(?m)^\|\s*`?{re.escape(producer)}`?\s*\|\s*`?{re.escape(receiver)}`?"
+                    rf"\s*\|\s*{re.escape(rule)}\s*\|\s*$",
+                )
+        self.assertIn("--base-ref", text)
+        self.assertIn("requirements-package", text)
+        self.assertIn("package.json", text)
+        self.assertIn("package.md", text)
+        self.assertIn("receipt.json", text)
+
+    def test_troubleshooting_names_every_diagnostic_category(self):
+        path = WIKI / "troubleshooting.md"
+        self.assertTrue(path.is_file(), "missing wiki troubleshooting page")
+        if not path.is_file():
+            return
+        text = read(path)
+        for category in RP_CATEGORIES + CB_CATEGORIES:
+            with self.subTest(category=category):
+                self.assertIn(category, text)
+
+
+if __name__ == "__main__":
+    unittest.main()
