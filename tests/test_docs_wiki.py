@@ -279,6 +279,26 @@ class DocumentationWikiContractTests(unittest.TestCase):
                 self.assertEqual(producer_hash, receiver_hash)
                 self.assertEqual(result, "Equal")
 
+    def test_overview_and_handover_place_external_receipt_outside_output_directory(self):
+        for page, receipt in (
+            ("overview.md", r"<external-receipt>\.json"),
+            ("handover.md", r"caldova-export-receipt\.json"),
+        ):
+            with self.subTest(page=page):
+                text = read(WIKI / page)
+                self.assertRegex(
+                    text,
+                    r"(?m)^<caller-selected-parent>/\n"
+                    r"^  <fresh-export-destination>/\n"
+                    r"(?s:.+?)"
+                    rf"^  {receipt}$",
+                )
+                self.assertRegex(
+                    text,
+                    r"(?i)receipt\s+(?:sits|remains)\s+outside\s+"
+                    r"the producer output directory",
+                )
+
     def test_troubleshooting_names_every_diagnostic_category(self):
         path = WIKI / "troubleshooting.md"
         self.assertTrue(path.is_file(), "missing wiki troubleshooting page")

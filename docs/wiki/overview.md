@@ -24,20 +24,22 @@ repair data, or turn technical validation into a decision.
 
 ## Producer and receiver
 
-For a fictitious Caldova Industrial AG engagement, the producer's selected
-outcome contains:
+For a fictitious Caldova Industrial AG engagement, the producer supplies a
+fresh output directory and a separately located receipt:
 
 ```text
-<fresh-export-destination>/
-  requirements-package.json
-  requirements-package.md
-  attachments/
-    ...
+<caller-selected-parent>/
+  <fresh-export-destination>/
+    requirements-package.json
+    requirements-package.md
+    attachments/
+      ...
   <external-receipt>.json
 ```
 
-The external receipt sits outside the producer output directory and retains
-the caller-selected filename. The receiver stores a new revision below
+The external receipt sits outside the producer output directory as a sibling
+of that directory, retains the caller-selected filename and is transferred
+separately. The receiver stores a new revision below
 `docs/intake/records/RP-YYYY-nnn/rN/`, with normalised receiver filenames and
 unchanged bytes. The exact map and command are in the
 [handover guide](handover.md); the [intake contract](../intake/README.md) is
